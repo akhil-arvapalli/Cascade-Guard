@@ -1,0 +1,672 @@
+{
+  "best": {
+    "reading": "all, best, tokens, ours",
+    "line": 0.6033,
+    "same_rule": {
+      "name": "CHARM",
+      "auroc": 0.9122,
+      "detection": {
+        "value": 0.6128,
+        "n": 235,
+        "ci95": [
+          0.5491,
+          0.6728
+        ]
+      },
+      "detection_when_final_answer_became_wrong": {
+        "value": 0.6037,
+        "n": 164,
+        "ci95": [
+          0.5272,
+          0.6753
+        ]
+      },
+      "false_alarms": {
+        "value": 0.0593,
+        "n": 118,
+        "ci95": [
+          0.029,
+          0.1174
+        ]
+      },
+      "natural_auroc": 0.6735,
+      "natural_detection": {
+        "value": 0.1333,
+        "n": 120,
+        "ci95": [
+          0.0838,
+          0.2056
+        ]
+      },
+      "ours_minus_this": {
+        "diff": 0.3149,
+        "ci95": [
+          0.2426,
+          0.3846
+        ]
+      }
+    },
+    "published_threshold": {
+      "name": "CHARM",
+      "auroc": 0.9122,
+      "detection": {
+        "value": 0.817,
+        "n": 235,
+        "ci95": [
+          0.7626,
+          0.8612
+        ]
+      },
+      "detection_when_final_answer_became_wrong": {
+        "value": 0.811,
+        "n": 164,
+        "ci95": [
+          0.7442,
+          0.8635
+        ]
+      },
+      "false_alarms": {
+        "value": 0.1525,
+        "n": 118,
+        "ci95": [
+          0.0987,
+          0.2283
+        ]
+      },
+      "natural_auroc": 0.6735,
+      "natural_detection": {
+        "value": 0.325,
+        "n": 120,
+        "ci95": [
+          0.2478,
+          0.4131
+        ]
+      },
+      "ours_minus_this": {
+        "diff": 0.1106,
+        "ci95": [
+          0.0511,
+          0.1674
+        ]
+      }
+    },
+    "right_step_planted": {
+      "value": 0.6255,
+      "n": 235,
+      "ci95": [
+        0.5621,
+        0.6849
+      ]
+    },
+    "right_step_planted_full_signal": {
+      "value": 0.3021,
+      "n": 235,
+      "ci95": [
+        0.247,
+        0.3636
+      ]
+    },
+    "right_step_natural": {
+      "value": 0.35,
+      "n": 120,
+      "ci95": [
+        0.2705,
+        0.4388
+      ]
+    },
+    "right_step_natural_full_signal": {
+      "value": 0.35,
+      "n": 120,
+      "ci95": [
+        0.2705,
+        0.4388
+      ]
+    }
+  },
+  "literal": {
+    "reading": "all, first, tokens, charm",
+    "line": 0.7549,
+    "same_rule": {
+      "name": "CHARM",
+      "auroc": 0.8086,
+      "detection": {
+        "value": 0.3574,
+        "n": 235,
+        "ci95": [
+          0.2989,
+          0.4206
+        ]
+      },
+      "detection_when_final_answer_became_wrong": {
+        "value": 0.3598,
+        "n": 164,
+        "ci95": [
+          0.2903,
+          0.4356
+        ]
+      },
+      "false_alarms": {
+        "value": 0.0593,
+        "n": 118,
+        "ci95": [
+          0.029,
+          0.1174
+        ]
+      },
+      "natural_auroc": 0.6526,
+      "natural_detection": {
+        "value": 0.1583,
+        "n": 120,
+        "ci95": [
+          0.1038,
+          0.2341
+        ]
+      },
+      "ours_minus_this": {
+        "diff": 0.5702,
+        "ci95": [
+          0.5021,
+          0.634
+        ]
+      }
+    },
+    "published_threshold": {
+      "name": "CHARM",
+      "auroc": 0.8086,
+      "detection": {
+        "value": 0.9957,
+        "n": 235,
+        "ci95": [
+          0.9763,
+          0.9992
+        ]
+      },
+      "detection_when_final_answer_became_wrong": {
+        "value": 0.9939,
+        "n": 164,
+        "ci95": [
+          0.9663,
+          0.9989
+        ]
+      },
+      "false_alarms": {
+        "value": 0.7203,
+        "n": 118,
+        "ci95": [
+          0.6334,
+          0.7934
+        ]
+      },
+      "natural_auroc": 0.6526,
+      "natural_detection": {
+        "value": 0.875,
+        "n": 120,
+        "ci95": [
+          0.804,
+          0.9228
+        ]
+      },
+      "ours_minus_this": {
+        "diff": -0.0681,
+        "ci95": [
+          -0.1059,
+          -0.034
+        ]
+      }
+    },
+    "right_step_planted": {
+      "value": 0.434,
+      "n": 235,
+      "ci95": [
+        0.3722,
+        0.498
+      ]
+    },
+    "right_step_planted_full_signal": {
+      "value": 0.0723,
+      "n": 235,
+      "ci95": [
+        0.0457,
+        0.1128
+      ]
+    },
+    "right_step_natural": {
+      "value": 0.3917,
+      "n": 120,
+      "ci95": [
+        0.309,
+        0.4811
+      ]
+    },
+    "right_step_natural_full_signal": {
+      "value": 0.3667,
+      "n": 120,
+      "ci95": [
+        0.2858,
+        0.4558
+      ]
+    }
+  },
+  "downloaded": {
+    "reading": "all, first, tokens, charm",
+    "line": 0.659,
+    "same_rule": {
+      "name": "CHARM",
+      "auroc": 0.6538,
+      "detection": {
+        "value": 0.2298,
+        "n": 235,
+        "ci95": [
+          0.1806,
+          0.2877
+        ]
+      },
+      "detection_when_final_answer_became_wrong": {
+        "value": 0.2317,
+        "n": 164,
+        "ci95": [
+          0.1737,
+          0.302
+        ]
+      },
+      "false_alarms": {
+        "value": 0.0169,
+        "n": 118,
+        "ci95": [
+          0.0047,
+          0.0597
+        ]
+      },
+      "natural_auroc": 0.4958,
+      "natural_detection": {
+        "value": 0.1,
+        "n": 120,
+        "ci95": [
+          0.0581,
+          0.1667
+        ]
+      },
+      "ours_minus_this": {
+        "diff": 0.6979,
+        "ci95": [
+          0.6314,
+          0.7617
+        ]
+      }
+    },
+    "published_threshold": {
+      "name": "CHARM",
+      "auroc": 0.6538,
+      "detection": {
+        "value": 0.5106,
+        "n": 235,
+        "ci95": [
+          0.4471,
+          0.5739
+        ]
+      },
+      "detection_when_final_answer_became_wrong": {
+        "value": 0.5244,
+        "n": 164,
+        "ci95": [
+          0.4483,
+          0.5994
+        ]
+      },
+      "false_alarms": {
+        "value": 0.3136,
+        "n": 118,
+        "ci95": [
+          0.2368,
+          0.402
+        ]
+      },
+      "natural_auroc": 0.4958,
+      "natural_detection": {
+        "value": 0.3083,
+        "n": 120,
+        "ci95": [
+          0.2327,
+          0.3958
+        ]
+      },
+      "ours_minus_this": {
+        "diff": 0.417,
+        "ci95": [
+          0.3319,
+          0.5
+        ]
+      }
+    },
+    "right_step_planted": {
+      "value": 0.4426,
+      "n": 235,
+      "ci95": [
+        0.3805,
+        0.5065
+      ]
+    },
+    "right_step_planted_full_signal": {
+      "value": 0.2511,
+      "n": 235,
+      "ci95": [
+        0.1999,
+        0.3102
+      ]
+    },
+    "right_step_natural": {
+      "value": 0.3083,
+      "n": 120,
+      "ci95": [
+        0.2327,
+        0.3958
+      ]
+    },
+    "right_step_natural_full_signal": {
+      "value": 0.2917,
+      "n": 120,
+      "ci95": [
+        0.2178,
+        0.3784
+      ]
+    }
+  },
+  "best_without_confidence": {
+    "reading": "all, best, none, ours",
+    "line": 0.6033,
+    "same_rule": {
+      "name": "CHARM",
+      "auroc": 0.8538,
+      "detection": {
+        "value": 0.3702,
+        "n": 235,
+        "ci95": [
+          0.311,
+          0.4336
+        ]
+      },
+      "detection_when_final_answer_became_wrong": {
+        "value": 0.3537,
+        "n": 164,
+        "ci95": [
+          0.2846,
+          0.4294
+        ]
+      },
+      "false_alarms": {
+        "value": 0.0593,
+        "n": 118,
+        "ci95": [
+          0.029,
+          0.1174
+        ]
+      },
+      "natural_auroc": 0.6665,
+      "natural_detection": {
+        "value": 0.1167,
+        "n": 120,
+        "ci95": [
+          0.0708,
+          0.1863
+        ]
+      },
+      "ours_minus_this": {
+        "diff": 0.5574,
+        "ci95": [
+          0.4873,
+          0.6277
+        ]
+      }
+    },
+    "published_threshold": {
+      "name": "CHARM",
+      "auroc": 0.8538,
+      "detection": {
+        "value": 0.634,
+        "n": 235,
+        "ci95": [
+          0.5708,
+          0.693
+        ]
+      },
+      "detection_when_final_answer_became_wrong": {
+        "value": 0.6037,
+        "n": 164,
+        "ci95": [
+          0.5272,
+          0.6753
+        ]
+      },
+      "false_alarms": {
+        "value": 0.1525,
+        "n": 118,
+        "ci95": [
+          0.0987,
+          0.2283
+        ]
+      },
+      "natural_auroc": 0.6665,
+      "natural_detection": {
+        "value": 0.2833,
+        "n": 120,
+        "ci95": [
+          0.2104,
+          0.3697
+        ]
+      },
+      "ours_minus_this": {
+        "diff": 0.2936,
+        "ci95": [
+          0.2179,
+          0.3687
+        ]
+      }
+    },
+    "right_step_planted": {
+      "value": 0.6255,
+      "n": 235,
+      "ci95": [
+        0.5621,
+        0.6849
+      ]
+    },
+    "right_step_planted_full_signal": {
+      "value": 0.6255,
+      "n": 235,
+      "ci95": [
+        0.5621,
+        0.6849
+      ]
+    },
+    "right_step_natural": {
+      "value": 0.35,
+      "n": 120,
+      "ci95": [
+        0.2705,
+        0.4388
+      ]
+    },
+    "right_step_natural_full_signal": {
+      "value": 0.35,
+      "n": 120,
+      "ci95": [
+        0.2705,
+        0.4388
+      ]
+    }
+  },
+  "ms_per_stage": {
+    "p50": 77.8,
+    "p95": 164.9
+  },
+  "development": [
+    {
+      "reading": "all, best, tokens, ours",
+      "planted_auroc": 0.9265,
+      "natural_auroc": 0.6821,
+      "false_alarms_at_published_threshold": {
+        "value": 0.1677,
+        "n": 161,
+        "ci95": [
+          0.1179,
+          0.233
+        ]
+      },
+      "mean_auroc": 0.8043
+    },
+    {
+      "reading": "statements, best, tokens, ours",
+      "planted_auroc": 0.9104,
+      "natural_auroc": 0.6943,
+      "false_alarms_at_published_threshold": {
+        "value": 0.2174,
+        "n": 161,
+        "ci95": [
+          0.1607,
+          0.2873
+        ]
+      },
+      "mean_auroc": 0.8024
+    },
+    {
+      "reading": "all, best, tokens, charm",
+      "planted_auroc": 0.9203,
+      "natural_auroc": 0.6177,
+      "false_alarms_at_published_threshold": {
+        "value": 0.2981,
+        "n": 161,
+        "ci95": [
+          0.2329,
+          0.3728
+        ]
+      },
+      "mean_auroc": 0.769
+    },
+    {
+      "reading": "statements, best, tokens, charm",
+      "planted_auroc": 0.8334,
+      "natural_auroc": 0.6075,
+      "false_alarms_at_published_threshold": {
+        "value": 0.4658,
+        "n": 161,
+        "ci95": [
+          0.3905,
+          0.5428
+        ]
+      },
+      "mean_auroc": 0.7205
+    },
+    {
+      "reading": "all, best, contradiction, charm",
+      "planted_auroc": 0.8474,
+      "natural_auroc": 0.5934,
+      "false_alarms_at_published_threshold": {
+        "value": 0.441,
+        "n": 161,
+        "ci95": [
+          0.3666,
+          0.5182
+        ]
+      },
+      "mean_auroc": 0.7204
+    },
+    {
+      "reading": "all, first, tokens, charm",
+      "planted_auroc": 0.8132,
+      "natural_auroc": 0.582,
+      "false_alarms_at_published_threshold": {
+        "value": 0.7516,
+        "n": 161,
+        "ci95": [
+          0.6795,
+          0.8119
+        ]
+      },
+      "mean_auroc": 0.6976
+    },
+    {
+      "reading": "statements, best, contradiction, charm",
+      "planted_auroc": 0.8025,
+      "natural_auroc": 0.5902,
+      "false_alarms_at_published_threshold": {
+        "value": 0.559,
+        "n": 161,
+        "ci95": [
+          0.4818,
+          0.6334
+        ]
+      },
+      "mean_auroc": 0.6964
+    },
+    {
+      "reading": "all, first, tokens, ours",
+      "planted_auroc": 0.8051,
+      "natural_auroc": 0.5749,
+      "false_alarms_at_published_threshold": {
+        "value": 0.6149,
+        "n": 161,
+        "ci95": [
+          0.5379,
+          0.6866
+        ]
+      },
+      "mean_auroc": 0.69
+    },
+    {
+      "reading": "statements, first, tokens, ours",
+      "planted_auroc": 0.7543,
+      "natural_auroc": 0.5678,
+      "false_alarms_at_published_threshold": {
+        "value": 0.6708,
+        "n": 161,
+        "ci95": [
+          0.595,
+          0.7387
+        ]
+      },
+      "mean_auroc": 0.661
+    },
+    {
+      "reading": "statements, first, tokens, charm",
+      "planted_auroc": 0.7573,
+      "natural_auroc": 0.5581,
+      "false_alarms_at_published_threshold": {
+        "value": 0.7826,
+        "n": 161,
+        "ci95": [
+          0.7127,
+          0.8393
+        ]
+      },
+      "mean_auroc": 0.6577
+    },
+    {
+      "reading": "all, first, contradiction, charm",
+      "planted_auroc": 0.7251,
+      "natural_auroc": 0.562,
+      "false_alarms_at_published_threshold": {
+        "value": 0.8509,
+        "n": 161,
+        "ci95": [
+          0.7878,
+          0.8977
+        ]
+      },
+      "mean_auroc": 0.6436
+    },
+    {
+      "reading": "statements, first, contradiction, charm",
+      "planted_auroc": 0.6898,
+      "natural_auroc": 0.5547,
+      "false_alarms_at_published_threshold": {
+        "value": 0.8447,
+        "n": 161,
+        "ci95": [
+          0.7808,
+          0.8926
+        ]
+      },
+      "mean_auroc": 0.6222
+    }
+  ]
+}

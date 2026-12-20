@@ -1,8 +1,4 @@
-"""Trace repository layer (README SS5).
-
-InMemoryTraceRepository is the v1 default so the whole system runs without
-Postgres; PostgresTraceRepository is driver-guarded for real deployments.
-"""
+"""Where finished runs are kept: in memory by default, or in Postgres."""
 
 from __future__ import annotations
 
@@ -24,7 +20,7 @@ class AlertRecord:
 
 
 class TraceRepository(Protocol):
-    """Storage surface the engine/API need; SQL schema is README SS5."""
+    """What the API needs from a store."""
 
     def create_run(self, run_id: str, template_id: str) -> None: ...
     def complete_run(self, run_id: str, status: str) -> None: ...
@@ -32,9 +28,6 @@ class TraceRepository(Protocol):
     def save_edge(
         self, run_id: str, src: str, dst: str, alpha_value: float, alpha_method: str
     ) -> None: ...
-    def save_cusum_state(self, run_id: str, state: dict[str, float]) -> None: ...
-    def save_calibration(self, mu0: float, sigma: float, updated_at: float) -> None: ...
-    def get_calibration(self) -> dict[str, float] | None: ...
     def insert_alert(self, alert: AlertRecord) -> None: ...
     def list_alerts(self, run_id: str | None = None) -> list[AlertRecord]: ...
     def get_run(self, run_id: str) -> dict[str, Any] | None: ...
@@ -46,14 +39,12 @@ def _now() -> float:
 
 
 class InMemoryTraceRepository:
-    """Dict-backed store mirroring the README SS5 table shape one-to-one."""
+    """Lives as long as the process. Same shape as the Postgres tables."""
 
     def __init__(self) -> None:
         self._runs: dict[str, dict[str, Any]] = {}
-        self._steps: dict[str, tuple[str, Step, dict]] = {}
-        self._edges: dict[tuple[str, str], dict] = {}
-        self._cusum: dict[str, dict[str, float]] = {}
-        self._calibration: dict[str, float] | None = None
+        self._steps: dict[tuple[str, str], tuple[Step, dict]] = {}
+        self._edges: dict[tuple[str, str, str], dict] = {}
         self._alerts: list[AlertRecord] = []
 
     def create_run(self, run_id: str, template_id: str) -> None:
@@ -71,8 +62,7 @@ class InMemoryTraceRepository:
             run["status"] = status
 
     def save_step(self, run_id: str, step: Step, scores: dict[str, float | None]) -> None:
-        # scores keys map 1:1 onto `steps` columns of README SS5.
-        self._steps[step.id] = (run_id, step, dict(scores))
+        self._steps[(run_id, step.id)] = (step, dict(scores))
 
     def save_edge(
         self,
@@ -82,21 +72,13 @@ class InMemoryTraceRepository:
         alpha_value: float,
         alpha_method: str,
     ) -> None:
-        self._edges[(src, dst)] = {
+        self._edges[(run_id, src, dst)] = {
             "alpha": alpha_value,
             "alpha_method": alpha_method,
         }
 
-    def save_cusum_state(self, run_id: str, state: dict[str, float]) -> None:
-        self._cusum[run_id] = dict(state)
-
-    def save_calibration(self, mu0: float, sigma: float, updated_at: float) -> None:
-        self._calibration = {"mu0": mu0, "sigma": sigma, "updated_at": updated_at}
-
-    def get_calibration(self) -> dict[str, float] | None:
-        return dict(self._calibration) if self._calibration else None
-
     def insert_alert(self, alert: AlertRecord) -> None:
+        alert.created_at = alert.created_at or _now()
         self._alerts.append(alert)
 
     def list_alerts(self, run_id: str | None = None) -> list[AlertRecord]:
@@ -125,7 +107,7 @@ def make_postgres_repository(dsn: str | None = None) -> Any:
     except ImportError as exc:
         raise ImportError(
             "storage backend 'postgres' requires pip install cascadeguard[postgres] "
-            "(psycopg + pgvector); set storage.backend=memory or install the extra"
+            "(psycopg); set storage.backend=memory or install the extra"
         ) from exc
     from storage.postgres_impl import PostgresTraceRepository
 

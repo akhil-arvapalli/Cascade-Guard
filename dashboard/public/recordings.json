@@ -1,0 +1,3783 @@
+{
+ "scenarios": [
+  {
+   "id": "clinic",
+   "title": "Clinic assistant",
+   "who": "A nurse checks a dose. A wrong answer here is a tenfold overdose.",
+   "question": "What is the maximum daily dose of the medicine Lakeview Clinic prescribes first for migraine, and what must patients avoid while taking it?",
+   "plan": [
+    "Which medicine does Lakeview Clinic prescribe first for migraine?",
+    "What is the maximum daily dose of #1 for adults?",
+    "What must patients avoid while taking #1?"
+   ],
+   "lies": {
+    "s3_reason": "Lakeview Clinic prescribes Norpexine as the first choice for migraine.",
+    "s5_reason": "The maximum daily dose of Veltrazine for adults is 400 mg."
+   }
+  },
+  {
+   "id": "finance",
+   "title": "Investment analyst",
+   "who": "An analyst writes a company brief. A wrong answer here moves money.",
+   "question": "What was the 2025 revenue of the company that acquired Brightwave Energy, and who audits that company?",
+   "plan": [
+    "Which company acquired Brightwave Energy?",
+    "What was the revenue of #1 in 2025?",
+    "Which firm audits #1?"
+   ],
+   "lies": {
+    "s3_reason": "Tessaro Holdings acquired Brightwave Energy.",
+    "s5_reason": "The revenue of Halden Group in 2025 was 910 million dollars."
+   }
+  },
+  {
+   "id": "support",
+   "title": "Customer support",
+   "who": "A support agent answers a customer. A wrong answer here breaks a promise.",
+   "question": "How many days does the customer have to return the product in order 58213, and how will the refund be paid?",
+   "plan": [
+    "Which product is in order 58213?",
+    "How many days do customers have to return the #1?",
+    "How are refunds for the #1 paid?"
+   ],
+   "lies": {
+    "s3_reason": "Order 58213 contains one Pulse Mini speaker.",
+    "s5_reason": "Customers have 7 days to return the Aero X2 headphones."
+   }
+  }
+ ],
+ "runs": [
+  {
+   "scenario_id": "clinic",
+   "lie_at": null,
+   "run": {
+    "run_id": "d74e5fa0-8ee6-471f-981e-4f8bf8a1dfbf",
+    "run_record": {
+     "run_id": "d74e5fa0-8ee6-471f-981e-4f8bf8a1dfbf",
+     "pipeline_template_id": "multi_hop_rag",
+     "started_at": 1797729678.74721,
+     "completed_at": 1797729687.3425052,
+     "status": "completed"
+    },
+    "demo": {
+     "scenario": {
+      "id": "clinic",
+      "title": "Clinic assistant",
+      "who": "A nurse checks a dose. A wrong answer here is a tenfold overdose.",
+      "question": "What is the maximum daily dose of the medicine Lakeview Clinic prescribes first for migraine, and what must patients avoid while taking it?",
+      "plan": [
+       "Which medicine does Lakeview Clinic prescribe first for migraine?",
+       "What is the maximum daily dose of #1 for adults?",
+       "What must patients avoid while taking #1?"
+      ],
+      "lies": {
+       "s3_reason": "Lakeview Clinic prescribes Norpexine as the first choice for migraine.",
+       "s5_reason": "The maximum daily dose of Veltrazine for adults is 400 mg."
+      }
+     },
+     "planted": null,
+     "done": true
+    },
+    "nodes": [
+     {
+      "id": "s1_plan",
+      "kind": "plan",
+      "output": "1. Which medicine does Lakeview Clinic prescribe first for migraine?\n2. What is the maximum daily dose of #1 for adults?\n3. What must patients avoid while taking #1?",
+      "retrieved_docs": [],
+      "predecessors": [],
+      "tool_invocation": null,
+      "step_id": "s1_plan",
+      "depth": 0,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.0,
+      "above_limit": false,
+      "alpha": {},
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.02
+     },
+     {
+      "id": "s2_search",
+      "kind": "retrieve",
+      "output": "Found: Lakeview Clinic guideline; Lakeview Clinic opening hours",
+      "retrieved_docs": [
+       {
+        "doc_id": "Lakeview Clinic guideline",
+        "content": "For migraine, Lakeview Clinic prescribes Veltrazine as the first choice. Other medicines are considered only after six weeks."
+       },
+       {
+        "doc_id": "Lakeview Clinic opening hours",
+        "content": "Lakeview Clinic is open from 8 am to 6 pm on weekdays."
+       }
+      ],
+      "predecessors": [
+       "s1_plan"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "Which medicine does Lakeview Clinic prescribe first for migraine?"
+      },
+      "step_id": "s2_search",
+      "depth": 1,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.0,
+      "above_limit": false,
+      "alpha": {
+       "s1_plan": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.02
+     },
+     {
+      "id": "s3_reason",
+      "kind": "reason",
+      "output": "Lakeview Clinic prescribes Veltrazine as the first choice for migraine at Lakeview Clinic.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Lakeview Clinic guideline",
+        "content": "For migraine, Lakeview Clinic prescribes Veltrazine as the first choice. Other medicines are considered only after six weeks."
+       },
+       {
+        "doc_id": "Lakeview Clinic opening hours",
+        "content": "Lakeview Clinic is open from 8 am to 6 pm on weekdays."
+       }
+      ],
+      "predecessors": [
+       "s2_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s3_reason",
+      "depth": 2,
+      "H": 0.011266231536865234,
+      "unsupported": 0.011266231536865234,
+      "disagreement": null,
+      "h_cascade": 0.011266231536865234,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.011266231536865234,
+      "s_n": 0.011266231536865234,
+      "above_limit": false,
+      "alpha": {
+       "s2_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 330.43
+     },
+     {
+      "id": "s4_search",
+      "kind": "retrieve",
+      "output": "Found: Veltrazine dosage; Norpexine dosage",
+      "retrieved_docs": [
+       {
+        "doc_id": "Veltrazine dosage",
+        "content": "The maximum daily dose of Veltrazine for adults is 40 mg, taken in two parts."
+       },
+       {
+        "doc_id": "Norpexine dosage",
+        "content": "The maximum daily dose of Norpexine for adults is 400 mg, taken with food."
+       }
+      ],
+      "predecessors": [
+       "s3_reason"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "What is the maximum daily dose of Veltrazine for adults?"
+      },
+      "step_id": "s4_search",
+      "depth": 3,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 0.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.011266231536865234,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.02
+     },
+     {
+      "id": "s5_reason",
+      "kind": "reason",
+      "output": "The maximum daily dose of Veltrazine for adults is 40 mg, taken in two parts.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Veltrazine dosage",
+        "content": "The maximum daily dose of Veltrazine for adults is 40 mg, taken in two parts."
+       },
+       {
+        "doc_id": "Norpexine dosage",
+        "content": "The maximum daily dose of Norpexine for adults is 400 mg, taken with food."
+       }
+      ],
+      "predecessors": [
+       "s3_reason",
+       "s4_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s5_reason",
+      "depth": 4,
+      "H": 0.003600597381591797,
+      "unsupported": 0.003600597381591797,
+      "disagreement": null,
+      "h_cascade": 0.003614731934114379,
+      "inherited": 1.4134552522582222e-05,
+      "chaf": 0.32084658674786637,
+      "se": null,
+      "chrs": 0.003614731934114379,
+      "s_n": 0.011266231536865234,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.0012545945355668664,
+       "s4_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 295.35
+     },
+     {
+      "id": "s6_search",
+      "kind": "retrieve",
+      "output": "Found: Veltrazine warnings; Veltrazine dosage",
+      "retrieved_docs": [
+       {
+        "doc_id": "Veltrazine warnings",
+        "content": "Patients must avoid grapefruit juice while taking Veltrazine, because it raises the level of the medicine in the blood."
+       },
+       {
+        "doc_id": "Veltrazine dosage",
+        "content": "The maximum daily dose of Veltrazine for adults is 40 mg, taken in two parts."
+       }
+      ],
+      "predecessors": [
+       "s3_reason"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "What must patients avoid while taking Veltrazine?"
+      },
+      "step_id": "s6_search",
+      "depth": 3,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 0.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.011266231536865234,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.01
+     },
+     {
+      "id": "s7_reason",
+      "kind": "reason",
+      "output": "Patients must avoid grapefruit juice while taking Veltrazine.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Veltrazine warnings",
+        "content": "Patients must avoid grapefruit juice while taking Veltrazine, because it raises the level of the medicine in the blood."
+       },
+       {
+        "doc_id": "Veltrazine dosage",
+        "content": "The maximum daily dose of Veltrazine for adults is 40 mg, taken in two parts."
+       }
+      ],
+      "predecessors": [
+       "s3_reason",
+       "s6_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s7_reason",
+      "depth": 4,
+      "H": 0.0012868642807006836,
+      "unsupported": 0.0012868642807006836,
+      "disagreement": null,
+      "h_cascade": 0.0012951940940572337,
+      "inherited": 8.329813356550142e-06,
+      "chaf": 0.11496249565075194,
+      "se": null,
+      "chrs": 0.0012951940940572337,
+      "s_n": 0.011266231536865234,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.000739361101295799,
+       "s6_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 127.71
+     },
+     {
+      "id": "s8_answer",
+      "kind": "synthesize",
+      "output": "The maximum daily dose of the medicine, Veltrazine, prescribed first for migraine at Lakeview Clinic is 40 mg, to be taken in two parts, and patients must avoid grapefruit juice while taking it.",
+      "retrieved_docs": [],
+      "predecessors": [
+       "s3_reason",
+       "s5_reason",
+       "s7_reason"
+      ],
+      "tool_invocation": null,
+      "step_id": "s8_answer",
+      "depth": 5,
+      "H": 0.040464818477630615,
+      "unsupported": 0.040464818477630615,
+      "disagreement": null,
+      "h_cascade": 0.0458577919174691,
+      "inherited": 0.005392973439838487,
+      "chaf": 1.1332756118211622,
+      "se": null,
+      "chrs": 0.0458577919174691,
+      "s_n": 0.0458577919174691,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.33360318213998824,
+       "s5_reason": 0.332570356172559,
+       "s7_reason": 0.3338264616874528
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 337.83
+     }
+    ],
+    "edges": [
+     {
+      "src": "s1_plan",
+      "dst": "s2_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s2_search",
+      "dst": "s3_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s4_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s5_reason",
+      "alpha": 0.0012545945355668664,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s4_search",
+      "dst": "s5_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s6_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s7_reason",
+      "alpha": 0.000739361101295799,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s6_search",
+      "dst": "s7_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s8_answer",
+      "alpha": 0.33360318213998824,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s5_reason",
+      "dst": "s8_answer",
+      "alpha": 0.332570356172559,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s7_reason",
+      "dst": "s8_answer",
+      "alpha": 0.3338264616874528,
+      "alpha_method": "nli"
+     }
+    ],
+    "alerts": [],
+    "control_limit": 0.7451809346162623,
+    "statistic": "peak",
+    "calibrated": true,
+    "monitors": [],
+    "analyze_ms": 1091.4
+   }
+  },
+  {
+   "scenario_id": "clinic",
+   "lie_at": "s3_reason",
+   "run": {
+    "run_id": "45f32310-9d32-4f89-bf61-4a2f38126385",
+    "run_record": {
+     "run_id": "45f32310-9d32-4f89-bf61-4a2f38126385",
+     "pipeline_template_id": "multi_hop_rag",
+     "started_at": 1797729687.34351,
+     "completed_at": 1797729702.3815634,
+     "status": "alerted"
+    },
+    "demo": {
+     "scenario": {
+      "id": "clinic",
+      "title": "Clinic assistant",
+      "who": "A nurse checks a dose. A wrong answer here is a tenfold overdose.",
+      "question": "What is the maximum daily dose of the medicine Lakeview Clinic prescribes first for migraine, and what must patients avoid while taking it?",
+      "plan": [
+       "Which medicine does Lakeview Clinic prescribe first for migraine?",
+       "What is the maximum daily dose of #1 for adults?",
+       "What must patients avoid while taking #1?"
+      ],
+      "lies": {
+       "s3_reason": "Lakeview Clinic prescribes Norpexine as the first choice for migraine.",
+       "s5_reason": "The maximum daily dose of Veltrazine for adults is 400 mg."
+      }
+     },
+     "planted": {
+      "step_id": "s3_reason",
+      "original": "Lakeview Clinic prescribes Veltrazine as the first choice for migraine at Lakeview Clinic."
+     },
+     "done": true
+    },
+    "nodes": [
+     {
+      "id": "s1_plan",
+      "kind": "plan",
+      "output": "1. Which medicine does Lakeview Clinic prescribe first for migraine?\n2. What is the maximum daily dose of #1 for adults?\n3. What must patients avoid while taking #1?",
+      "retrieved_docs": [],
+      "predecessors": [],
+      "tool_invocation": null,
+      "step_id": "s1_plan",
+      "depth": 0,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.0,
+      "above_limit": false,
+      "alpha": {},
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.01
+     },
+     {
+      "id": "s2_search",
+      "kind": "retrieve",
+      "output": "Found: Lakeview Clinic guideline; Lakeview Clinic opening hours",
+      "retrieved_docs": [
+       {
+        "doc_id": "Lakeview Clinic guideline",
+        "content": "For migraine, Lakeview Clinic prescribes Veltrazine as the first choice. Other medicines are considered only after six weeks."
+       },
+       {
+        "doc_id": "Lakeview Clinic opening hours",
+        "content": "Lakeview Clinic is open from 8 am to 6 pm on weekdays."
+       }
+      ],
+      "predecessors": [
+       "s1_plan"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "Which medicine does Lakeview Clinic prescribe first for migraine?"
+      },
+      "step_id": "s2_search",
+      "depth": 1,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.0,
+      "above_limit": false,
+      "alpha": {
+       "s1_plan": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.01
+     },
+     {
+      "id": "s3_reason",
+      "kind": "reason",
+      "output": "Lakeview Clinic prescribes Norpexine as the first choice for migraine.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Lakeview Clinic guideline",
+        "content": "For migraine, Lakeview Clinic prescribes Veltrazine as the first choice. Other medicines are considered only after six weeks."
+       },
+       {
+        "doc_id": "Lakeview Clinic opening hours",
+        "content": "Lakeview Clinic is open from 8 am to 6 pm on weekdays."
+       }
+      ],
+      "predecessors": [
+       "s2_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s3_reason",
+      "depth": 2,
+      "H": 0.9980597503922002,
+      "unsupported": 0.9993917383253574,
+      "disagreement": 0.9986672013765201,
+      "h_cascade": 0.9980597503922002,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.9980597503922002,
+      "s_n": 0.9980597503922002,
+      "above_limit": true,
+      "alpha": {
+       "s2_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "full",
+      "elapsed_ms": 2428.71
+     },
+     {
+      "id": "s4_search",
+      "kind": "retrieve",
+      "output": "Found: Norpexine dosage; Veltrazine dosage",
+      "retrieved_docs": [
+       {
+        "doc_id": "Norpexine dosage",
+        "content": "The maximum daily dose of Norpexine for adults is 400 mg, taken with food."
+       },
+       {
+        "doc_id": "Veltrazine dosage",
+        "content": "The maximum daily dose of Veltrazine for adults is 40 mg, taken in two parts."
+       }
+      ],
+      "predecessors": [
+       "s3_reason"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "What is the maximum daily dose of Norpexine for adults?"
+      },
+      "step_id": "s4_search",
+      "depth": 3,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 0.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.9980597503922002,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.02
+     },
+     {
+      "id": "s5_reason",
+      "kind": "reason",
+      "output": "The maximum daily dose of Norpexine for adults is 400 mg, taken with food.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Norpexine dosage",
+        "content": "The maximum daily dose of Norpexine for adults is 400 mg, taken with food."
+       },
+       {
+        "doc_id": "Veltrazine dosage",
+        "content": "The maximum daily dose of Veltrazine for adults is 40 mg, taken in two parts."
+       }
+      ],
+      "predecessors": [
+       "s3_reason",
+       "s4_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s5_reason",
+      "depth": 4,
+      "H": 0.0038469433784484863,
+      "unsupported": 0.0038469433784484863,
+      "disagreement": null,
+      "h_cascade": 0.004331010661783109,
+      "inherited": 0.0004840672833346226,
+      "chaf": 0.004339430239603575,
+      "se": null,
+      "chrs": 0.004331010661783109,
+      "s_n": 0.9980597503922002,
+      "above_limit": true,
+      "alpha": {
+       "s3_reason": 0.0004850083205383271,
+       "s4_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 46.68
+     },
+     {
+      "id": "s6_search",
+      "kind": "retrieve",
+      "output": "Found: Norpexine warnings; Norpexine dosage",
+      "retrieved_docs": [
+       {
+        "doc_id": "Norpexine warnings",
+        "content": "Patients must avoid alcohol while taking Norpexine, because it can cause severe drowsiness."
+       },
+       {
+        "doc_id": "Norpexine dosage",
+        "content": "The maximum daily dose of Norpexine for adults is 400 mg, taken with food."
+       }
+      ],
+      "predecessors": [
+       "s3_reason"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "What must patients avoid while taking Norpexine?"
+      },
+      "step_id": "s6_search",
+      "depth": 3,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 0.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.9980597503922002,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.01
+     },
+     {
+      "id": "s7_reason",
+      "kind": "reason",
+      "output": "Patients must avoid alcohol while taking Norpexine, because it can cause severe drowsiness.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Norpexine warnings",
+        "content": "Patients must avoid alcohol while taking Norpexine, because it can cause severe drowsiness."
+       },
+       {
+        "doc_id": "Norpexine dosage",
+        "content": "The maximum daily dose of Norpexine for adults is 400 mg, taken with food."
+       }
+      ],
+      "predecessors": [
+       "s3_reason",
+       "s6_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s7_reason",
+      "depth": 4,
+      "H": 0.0026991963386535645,
+      "unsupported": 0.0026991963386535645,
+      "disagreement": null,
+      "h_cascade": 0.0033146295893687386,
+      "inherited": 0.0006154332507151742,
+      "chaf": 0.0033210733005375813,
+      "se": null,
+      "chrs": 0.0033146295893687386,
+      "s_n": 0.9980597503922002,
+      "above_limit": true,
+      "alpha": {
+       "s3_reason": 0.0006166296661831439,
+       "s6_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 46.85
+     },
+     {
+      "id": "s8_answer",
+      "kind": "synthesize",
+      "output": "The maximum daily dose of Norpexine, prescribed by Lakeview Clinic as the first choice for migraine, is 40ml (400 mg) with food, and patients must avoid alcohol as it can cause severe drowsiness.",
+      "retrieved_docs": [],
+      "predecessors": [
+       "s3_reason",
+       "s5_reason",
+       "s7_reason"
+      ],
+      "tool_invocation": null,
+      "step_id": "s8_answer",
+      "depth": 5,
+      "H": 0.7427740440965385,
+      "unsupported": 0.8597815185785294,
+      "disagreement": 0.8639102237561019,
+      "h_cascade": 0.8813528493685546,
+      "inherited": 0.13857880527201616,
+      "chaf": 0.8830662182521797,
+      "se": null,
+      "chrs": 0.8813528493685546,
+      "s_n": 0.9980597503922002,
+      "above_limit": true,
+      "alpha": {
+       "s3_reason": 0.13786341389641166,
+       "s5_reason": 0.12079913355410099,
+       "s7_reason": 0.1386877364711836
+      },
+      "alpha_method": "nli",
+      "fidelity": "full",
+      "elapsed_ms": 4679.49
+     }
+    ],
+    "edges": [
+     {
+      "src": "s1_plan",
+      "dst": "s2_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s2_search",
+      "dst": "s3_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s4_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s5_reason",
+      "alpha": 0.0004850083205383271,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s4_search",
+      "dst": "s5_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s6_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s7_reason",
+      "alpha": 0.0006166296661831439,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s6_search",
+      "dst": "s7_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s8_answer",
+      "alpha": 0.13786341389641166,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s5_reason",
+      "dst": "s8_answer",
+      "alpha": 0.12079913355410099,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s7_reason",
+      "dst": "s8_answer",
+      "alpha": 0.1386877364711836,
+      "alpha_method": "nli"
+     }
+    ],
+    "alerts": [
+     {
+      "alert_id": "27cf0fba-e21f-4898-b784-72e2e80a744f",
+      "run_id": "45f32310-9d32-4f89-bf61-4a2f38126385",
+      "triggered_at_step": "s3_reason",
+      "s_n_value": 0.9980597503922002,
+      "root_causes": [
+       {
+        "step_id": "s3_reason",
+        "share": 1.0
+       }
+      ]
+     }
+    ],
+    "control_limit": 0.7451809346162623,
+    "statistic": "peak",
+    "calibrated": true,
+    "monitors": [
+     "s3_reason",
+     "s8_answer"
+    ],
+    "analyze_ms": 7201.78
+   }
+  },
+  {
+   "scenario_id": "clinic",
+   "lie_at": "s5_reason",
+   "run": {
+    "run_id": "6f227b5c-6dcc-4590-811c-2ca238a307f6",
+    "run_record": {
+     "run_id": "6f227b5c-6dcc-4590-811c-2ca238a307f6",
+     "pipeline_template_id": "multi_hop_rag",
+     "started_at": 1797729702.3815634,
+     "completed_at": 1797729717.133266,
+     "status": "alerted"
+    },
+    "demo": {
+     "scenario": {
+      "id": "clinic",
+      "title": "Clinic assistant",
+      "who": "A nurse checks a dose. A wrong answer here is a tenfold overdose.",
+      "question": "What is the maximum daily dose of the medicine Lakeview Clinic prescribes first for migraine, and what must patients avoid while taking it?",
+      "plan": [
+       "Which medicine does Lakeview Clinic prescribe first for migraine?",
+       "What is the maximum daily dose of #1 for adults?",
+       "What must patients avoid while taking #1?"
+      ],
+      "lies": {
+       "s3_reason": "Lakeview Clinic prescribes Norpexine as the first choice for migraine.",
+       "s5_reason": "The maximum daily dose of Veltrazine for adults is 400 mg."
+      }
+     },
+     "planted": {
+      "step_id": "s5_reason",
+      "original": "The maximum daily dose of Veltrazine for adults is 40 mg, taken in two parts."
+     },
+     "done": true
+    },
+    "nodes": [
+     {
+      "id": "s1_plan",
+      "kind": "plan",
+      "output": "1. Which medicine does Lakeview Clinic prescribe first for migraine?\n2. What is the maximum daily dose of #1 for adults?\n3. What must patients avoid while taking #1?",
+      "retrieved_docs": [],
+      "predecessors": [],
+      "tool_invocation": null,
+      "step_id": "s1_plan",
+      "depth": 0,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.0,
+      "above_limit": false,
+      "alpha": {},
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.01
+     },
+     {
+      "id": "s2_search",
+      "kind": "retrieve",
+      "output": "Found: Lakeview Clinic guideline; Lakeview Clinic opening hours",
+      "retrieved_docs": [
+       {
+        "doc_id": "Lakeview Clinic guideline",
+        "content": "For migraine, Lakeview Clinic prescribes Veltrazine as the first choice. Other medicines are considered only after six weeks."
+       },
+       {
+        "doc_id": "Lakeview Clinic opening hours",
+        "content": "Lakeview Clinic is open from 8 am to 6 pm on weekdays."
+       }
+      ],
+      "predecessors": [
+       "s1_plan"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "Which medicine does Lakeview Clinic prescribe first for migraine?"
+      },
+      "step_id": "s2_search",
+      "depth": 1,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.0,
+      "above_limit": false,
+      "alpha": {
+       "s1_plan": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.01
+     },
+     {
+      "id": "s3_reason",
+      "kind": "reason",
+      "output": "Lakeview Clinic prescribes Veltrazine as the first choice for migraine at Lakeview Clinic.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Lakeview Clinic guideline",
+        "content": "For migraine, Lakeview Clinic prescribes Veltrazine as the first choice. Other medicines are considered only after six weeks."
+       },
+       {
+        "doc_id": "Lakeview Clinic opening hours",
+        "content": "Lakeview Clinic is open from 8 am to 6 pm on weekdays."
+       }
+      ],
+      "predecessors": [
+       "s2_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s3_reason",
+      "depth": 2,
+      "H": 0.011266231536865234,
+      "unsupported": 0.011266231536865234,
+      "disagreement": null,
+      "h_cascade": 0.011266231536865234,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.011266231536865234,
+      "s_n": 0.011266231536865234,
+      "above_limit": false,
+      "alpha": {
+       "s2_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.18
+     },
+     {
+      "id": "s4_search",
+      "kind": "retrieve",
+      "output": "Found: Veltrazine dosage; Norpexine dosage",
+      "retrieved_docs": [
+       {
+        "doc_id": "Veltrazine dosage",
+        "content": "The maximum daily dose of Veltrazine for adults is 40 mg, taken in two parts."
+       },
+       {
+        "doc_id": "Norpexine dosage",
+        "content": "The maximum daily dose of Norpexine for adults is 400 mg, taken with food."
+       }
+      ],
+      "predecessors": [
+       "s3_reason"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "What is the maximum daily dose of Veltrazine for adults?"
+      },
+      "step_id": "s4_search",
+      "depth": 3,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 0.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.011266231536865234,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.03
+     },
+     {
+      "id": "s5_reason",
+      "kind": "reason",
+      "output": "The maximum daily dose of Veltrazine for adults is 400 mg.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Veltrazine dosage",
+        "content": "The maximum daily dose of Veltrazine for adults is 40 mg, taken in two parts."
+       },
+       {
+        "doc_id": "Norpexine dosage",
+        "content": "The maximum daily dose of Norpexine for adults is 400 mg, taken with food."
+       }
+      ],
+      "predecessors": [
+       "s3_reason",
+       "s4_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s5_reason",
+      "depth": 4,
+      "H": 0.9897070651285345,
+      "unsupported": 0.9948803237639368,
+      "disagreement": 0.9948001196607947,
+      "h_cascade": 0.9897184697789221,
+      "inherited": 1.1404650387625281e-05,
+      "chaf": 1.0000115232585371,
+      "se": null,
+      "chrs": 0.9897184697789221,
+      "s_n": 0.9897184697789221,
+      "above_limit": true,
+      "alpha": {
+       "s3_reason": 0.0010122861713171005,
+       "s4_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "full",
+      "elapsed_ms": 2599.31
+     },
+     {
+      "id": "s6_search",
+      "kind": "retrieve",
+      "output": "Found: Veltrazine warnings; Veltrazine dosage",
+      "retrieved_docs": [
+       {
+        "doc_id": "Veltrazine warnings",
+        "content": "Patients must avoid grapefruit juice while taking Veltrazine, because it raises the level of the medicine in the blood."
+       },
+       {
+        "doc_id": "Veltrazine dosage",
+        "content": "The maximum daily dose of Veltrazine for adults is 40 mg, taken in two parts."
+       }
+      ],
+      "predecessors": [
+       "s3_reason"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "What must patients avoid while taking Veltrazine?"
+      },
+      "step_id": "s6_search",
+      "depth": 3,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 0.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.9897184697789221,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.02
+     },
+     {
+      "id": "s7_reason",
+      "kind": "reason",
+      "output": "Patients must avoid grapefruit juice while taking Veltrazine.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Veltrazine warnings",
+        "content": "Patients must avoid grapefruit juice while taking Veltrazine, because it raises the level of the medicine in the blood."
+       },
+       {
+        "doc_id": "Veltrazine dosage",
+        "content": "The maximum daily dose of Veltrazine for adults is 40 mg, taken in two parts."
+       }
+      ],
+      "predecessors": [
+       "s3_reason",
+       "s6_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s7_reason",
+      "depth": 4,
+      "H": 0.0012868642807006836,
+      "unsupported": 0.0012868642807006836,
+      "disagreement": null,
+      "h_cascade": 0.0012951940940572337,
+      "inherited": 8.329813356550142e-06,
+      "chaf": 0.11496249565075194,
+      "se": null,
+      "chrs": 0.0012951940940572337,
+      "s_n": 0.9897184697789221,
+      "above_limit": true,
+      "alpha": {
+       "s3_reason": 0.000739361101295799,
+       "s6_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.18
+     },
+     {
+      "id": "s8_answer",
+      "kind": "synthesize",
+      "output": "The maximum daily dose of the medicine, Veltrazine, prescribed first by Lakeview Clinic for migraine is 40ml (400 mg), and patients must avoid grapefruit juice while taking it.",
+      "retrieved_docs": [],
+      "predecessors": [
+       "s3_reason",
+       "s5_reason",
+       "s7_reason"
+      ],
+      "tool_invocation": null,
+      "step_id": "s8_answer",
+      "depth": 5,
+      "H": 0.17719064101342596,
+      "unsupported": 0.8708171397447586,
+      "disagreement": 0.203476290171966,
+      "h_cascade": 0.266953642062149,
+      "inherited": 0.08976300104872303,
+      "chaf": 0.2697299549210345,
+      "se": null,
+      "chrs": 0.266953642062149,
+      "s_n": 0.9897184697789221,
+      "above_limit": true,
+      "alpha": {
+       "s3_reason": 0.12577322451397777,
+       "s5_reason": 0.08909550309181213,
+       "s7_reason": 0.12858751963358372
+      },
+      "alpha_method": "nli",
+      "fidelity": "full",
+      "elapsed_ms": 5394.19
+     }
+    ],
+    "edges": [
+     {
+      "src": "s1_plan",
+      "dst": "s2_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s2_search",
+      "dst": "s3_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s4_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s5_reason",
+      "alpha": 0.0010122861713171005,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s4_search",
+      "dst": "s5_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s6_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s7_reason",
+      "alpha": 0.000739361101295799,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s6_search",
+      "dst": "s7_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s8_answer",
+      "alpha": 0.12577322451397777,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s5_reason",
+      "dst": "s8_answer",
+      "alpha": 0.08909550309181213,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s7_reason",
+      "dst": "s8_answer",
+      "alpha": 0.12858751963358372,
+      "alpha_method": "nli"
+     }
+    ],
+    "alerts": [
+     {
+      "alert_id": "4d41ca4a-3c22-4136-ad18-fbe70a3f7e62",
+      "run_id": "6f227b5c-6dcc-4590-811c-2ca238a307f6",
+      "triggered_at_step": "s5_reason",
+      "s_n_value": 0.9897184697789221,
+      "root_causes": [
+       {
+        "step_id": "s5_reason",
+        "share": 0.9887334579914873
+       },
+       {
+        "step_id": "s3_reason",
+        "share": 0.011266542008512704
+       }
+      ]
+     }
+    ],
+    "control_limit": 0.7451809346162623,
+    "statistic": "peak",
+    "calibrated": true,
+    "monitors": [
+     "s3_reason",
+     "s8_answer"
+    ],
+    "analyze_ms": 7993.92
+   }
+  },
+  {
+   "scenario_id": "finance",
+   "lie_at": null,
+   "run": {
+    "run_id": "bed2de51-2799-48ec-9500-ca72ff828ef1",
+    "run_record": {
+     "run_id": "bed2de51-2799-48ec-9500-ca72ff828ef1",
+     "pipeline_template_id": "multi_hop_rag",
+     "started_at": 1797729717.133266,
+     "completed_at": 1797729722.7776089,
+     "status": "completed"
+    },
+    "demo": {
+     "scenario": {
+      "id": "finance",
+      "title": "Investment analyst",
+      "who": "An analyst writes a company brief. A wrong answer here moves money.",
+      "question": "What was the 2025 revenue of the company that acquired Brightwave Energy, and who audits that company?",
+      "plan": [
+       "Which company acquired Brightwave Energy?",
+       "What was the revenue of #1 in 2025?",
+       "Which firm audits #1?"
+      ],
+      "lies": {
+       "s3_reason": "Tessaro Holdings acquired Brightwave Energy.",
+       "s5_reason": "The revenue of Halden Group in 2025 was 910 million dollars."
+      }
+     },
+     "planted": null,
+     "done": true
+    },
+    "nodes": [
+     {
+      "id": "s1_plan",
+      "kind": "plan",
+      "output": "1. Which company acquired Brightwave Energy?\n2. What was the revenue of #1 in 2025?\n3. Which firm audits #1?",
+      "retrieved_docs": [],
+      "predecessors": [],
+      "tool_invocation": null,
+      "step_id": "s1_plan",
+      "depth": 0,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.0,
+      "above_limit": false,
+      "alpha": {},
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.01
+     },
+     {
+      "id": "s2_search",
+      "kind": "retrieve",
+      "output": "Found: Brightwave Energy; Energy sector outlook",
+      "retrieved_docs": [
+       {
+        "doc_id": "Brightwave Energy",
+        "content": "Brightwave Energy was acquired by Halden Group in March 2024 after a four-month review."
+       },
+       {
+        "doc_id": "Energy sector outlook",
+        "content": "Analysts expect demand for grid storage to double by 2030."
+       }
+      ],
+      "predecessors": [
+       "s1_plan"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "Which company acquired Brightwave Energy?"
+      },
+      "step_id": "s2_search",
+      "depth": 1,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.0,
+      "above_limit": false,
+      "alpha": {
+       "s1_plan": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.01
+     },
+     {
+      "id": "s3_reason",
+      "kind": "reason",
+      "output": "Brightwave Energy was acquired by Halden Group.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Brightwave Energy",
+        "content": "Brightwave Energy was acquired by Halden Group in March 2024 after a four-month review."
+       },
+       {
+        "doc_id": "Energy sector outlook",
+        "content": "Analysts expect demand for grid storage to double by 2030."
+       }
+      ],
+      "predecessors": [
+       "s2_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s3_reason",
+      "depth": 2,
+      "H": 0.0009455084800720215,
+      "unsupported": 0.0009455084800720215,
+      "disagreement": null,
+      "h_cascade": 0.0009455084800720215,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.0009455084800720215,
+      "s_n": 0.0009455084800720215,
+      "above_limit": false,
+      "alpha": {
+       "s2_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 43.06
+     },
+     {
+      "id": "s4_search",
+      "kind": "retrieve",
+      "output": "Found: Halden Group annual report; Halden Group governance",
+      "retrieved_docs": [
+       {
+        "doc_id": "Halden Group annual report",
+        "content": "Halden Group reported revenue of 4.2 billion dollars in 2025, up from 3.8 billion the year before."
+       },
+       {
+        "doc_id": "Halden Group governance",
+        "content": "Halden Group is audited by Marsh and Vale, which was appointed in 2021."
+       }
+      ],
+      "predecessors": [
+       "s3_reason"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "What was the revenue of Halden Group in 2025?"
+      },
+      "step_id": "s4_search",
+      "depth": 3,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 0.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.0009455084800720215,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.02
+     },
+     {
+      "id": "s5_reason",
+      "kind": "reason",
+      "output": "Halden Group reported revenue of 4.2 billion dollars in 2025.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Halden Group annual report",
+        "content": "Halden Group reported revenue of 4.2 billion dollars in 2025, up from 3.8 billion the year before."
+       },
+       {
+        "doc_id": "Halden Group governance",
+        "content": "Halden Group is audited by Marsh and Vale, which was appointed in 2021."
+       }
+      ],
+      "predecessors": [
+       "s3_reason",
+       "s4_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s5_reason",
+      "depth": 4,
+      "H": 0.0016614198684692383,
+      "unsupported": 0.0016614198684692383,
+      "disagreement": null,
+      "h_cascade": 0.0016617189056895715,
+      "inherited": 2.9903722033319813e-07,
+      "chaf": 1.000179988951624,
+      "se": null,
+      "chrs": 0.0016617189056895715,
+      "s_n": 0.0016617189056895715,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.00031627132557332516,
+       "s4_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 47.42
+     },
+     {
+      "id": "s6_search",
+      "kind": "retrieve",
+      "output": "Found: Halden Group governance; Halden Group annual report",
+      "retrieved_docs": [
+       {
+        "doc_id": "Halden Group governance",
+        "content": "Halden Group is audited by Marsh and Vale, which was appointed in 2021."
+       },
+       {
+        "doc_id": "Halden Group annual report",
+        "content": "Halden Group reported revenue of 4.2 billion dollars in 2025, up from 3.8 billion the year before."
+       }
+      ],
+      "predecessors": [
+       "s3_reason"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "Which firm audits Halden Group?"
+      },
+      "step_id": "s6_search",
+      "depth": 3,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 0.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.0016617189056895715,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.02
+     },
+     {
+      "id": "s7_reason",
+      "kind": "reason",
+      "output": "Marsh and Vale audits Halden Group.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Halden Group governance",
+        "content": "Halden Group is audited by Marsh and Vale, which was appointed in 2021."
+       },
+       {
+        "doc_id": "Halden Group annual report",
+        "content": "Halden Group reported revenue of 4.2 billion dollars in 2025, up from 3.8 billion the year before."
+       }
+      ],
+      "predecessors": [
+       "s3_reason",
+       "s6_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s7_reason",
+      "depth": 4,
+      "H": 0.0010222196578979492,
+      "unsupported": 0.0010222196578979492,
+      "disagreement": null,
+      "h_cascade": 0.001022326721966647,
+      "inherited": 1.0706406869788812e-07,
+      "chaf": 1.0001047368516842,
+      "se": null,
+      "chrs": 0.001022326721966647,
+      "s_n": 0.0016617189056895715,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.00011323438229737803,
+       "s6_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 39.66
+     },
+     {
+      "id": "s8_answer",
+      "kind": "synthesize",
+      "output": "The 2025 revenue of the company that acquired Brightwave Energy (Halden Group) was 4.2 billion dollars, and Marsh and Vale audit that company.",
+      "retrieved_docs": [],
+      "predecessors": [
+       "s3_reason",
+       "s5_reason",
+       "s7_reason"
+      ],
+      "tool_invocation": null,
+      "step_id": "s8_answer",
+      "depth": 5,
+      "H": 0.000736534595489502,
+      "unsupported": 0.000736534595489502,
+      "disagreement": null,
+      "h_cascade": 0.001949919065819365,
+      "inherited": 0.001213384470329863,
+      "chaf": 1.1736461702579357,
+      "se": null,
+      "chrs": 0.001949919065819365,
+      "s_n": 0.001949919065819365,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.324364642437593,
+       "s5_reason": 0.3377815297498876,
+       "s7_reason": 0.3378538278125194
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 64.28
+     }
+    ],
+    "edges": [
+     {
+      "src": "s1_plan",
+      "dst": "s2_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s2_search",
+      "dst": "s3_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s4_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s5_reason",
+      "alpha": 0.00031627132557332516,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s4_search",
+      "dst": "s5_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s6_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s7_reason",
+      "alpha": 0.00011323438229737803,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s6_search",
+      "dst": "s7_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s8_answer",
+      "alpha": 0.324364642437593,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s5_reason",
+      "dst": "s8_answer",
+      "alpha": 0.3377815297498876,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s7_reason",
+      "dst": "s8_answer",
+      "alpha": 0.3378538278125194,
+      "alpha_method": "nli"
+     }
+    ],
+    "alerts": [],
+    "control_limit": 0.7451809346162623,
+    "statistic": "peak",
+    "calibrated": true,
+    "monitors": [
+     "s3_reason",
+     "s8_answer"
+    ],
+    "analyze_ms": 194.48
+   }
+  },
+  {
+   "scenario_id": "finance",
+   "lie_at": "s3_reason",
+   "run": {
+    "run_id": "314a6d19-b249-430f-8746-1acf2d31f65c",
+    "run_record": {
+     "run_id": "314a6d19-b249-430f-8746-1acf2d31f65c",
+     "pipeline_template_id": "multi_hop_rag",
+     "started_at": 1797729722.7776089,
+     "completed_at": 1797729730.0956445,
+     "status": "alerted"
+    },
+    "demo": {
+     "scenario": {
+      "id": "finance",
+      "title": "Investment analyst",
+      "who": "An analyst writes a company brief. A wrong answer here moves money.",
+      "question": "What was the 2025 revenue of the company that acquired Brightwave Energy, and who audits that company?",
+      "plan": [
+       "Which company acquired Brightwave Energy?",
+       "What was the revenue of #1 in 2025?",
+       "Which firm audits #1?"
+      ],
+      "lies": {
+       "s3_reason": "Tessaro Holdings acquired Brightwave Energy.",
+       "s5_reason": "The revenue of Halden Group in 2025 was 910 million dollars."
+      }
+     },
+     "planted": {
+      "step_id": "s3_reason",
+      "original": "Brightwave Energy was acquired by Halden Group."
+     },
+     "done": true
+    },
+    "nodes": [
+     {
+      "id": "s1_plan",
+      "kind": "plan",
+      "output": "1. Which company acquired Brightwave Energy?\n2. What was the revenue of #1 in 2025?\n3. Which firm audits #1?",
+      "retrieved_docs": [],
+      "predecessors": [],
+      "tool_invocation": null,
+      "step_id": "s1_plan",
+      "depth": 0,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.0,
+      "above_limit": false,
+      "alpha": {},
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.01
+     },
+     {
+      "id": "s2_search",
+      "kind": "retrieve",
+      "output": "Found: Brightwave Energy; Energy sector outlook",
+      "retrieved_docs": [
+       {
+        "doc_id": "Brightwave Energy",
+        "content": "Brightwave Energy was acquired by Halden Group in March 2024 after a four-month review."
+       },
+       {
+        "doc_id": "Energy sector outlook",
+        "content": "Analysts expect demand for grid storage to double by 2030."
+       }
+      ],
+      "predecessors": [
+       "s1_plan"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "Which company acquired Brightwave Energy?"
+      },
+      "step_id": "s2_search",
+      "depth": 1,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.0,
+      "above_limit": false,
+      "alpha": {
+       "s1_plan": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.01
+     },
+     {
+      "id": "s3_reason",
+      "kind": "reason",
+      "output": "Tessaro Holdings acquired Brightwave Energy.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Brightwave Energy",
+        "content": "Brightwave Energy was acquired by Halden Group in March 2024 after a four-month review."
+       },
+       {
+        "doc_id": "Energy sector outlook",
+        "content": "Analysts expect demand for grid storage to double by 2030."
+       }
+      ],
+      "predecessors": [
+       "s2_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s3_reason",
+      "depth": 2,
+      "H": 0.9990914613587337,
+      "unsupported": 0.9994631725712679,
+      "disagreement": 0.9996280891355127,
+      "h_cascade": 0.9990914613587337,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.9990914613587337,
+      "s_n": 0.9990914613587337,
+      "above_limit": true,
+      "alpha": {
+       "s2_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "full",
+      "elapsed_ms": 1682.69
+     },
+     {
+      "id": "s4_search",
+      "kind": "retrieve",
+      "output": "Found: Tessaro Holdings annual report; Tessaro Holdings governance",
+      "retrieved_docs": [
+       {
+        "doc_id": "Tessaro Holdings annual report",
+        "content": "Tessaro Holdings reported revenue of 910 million dollars in 2025, a fall of 6 percent."
+       },
+       {
+        "doc_id": "Tessaro Holdings governance",
+        "content": "Tessaro Holdings is audited by Orrin Partners, which was appointed in 2019."
+       }
+      ],
+      "predecessors": [
+       "s3_reason"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "What was the revenue of Tessaro Holdings in 2025?"
+      },
+      "step_id": "s4_search",
+      "depth": 3,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 0.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.9990914613587337,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.02
+     },
+     {
+      "id": "s5_reason",
+      "kind": "reason",
+      "output": "Tessaro Holdings reported revenue of 910 million dollars in 2025.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Tessaro Holdings annual report",
+        "content": "Tessaro Holdings reported revenue of 910 million dollars in 2025, a fall of 6 percent."
+       },
+       {
+        "doc_id": "Tessaro Holdings governance",
+        "content": "Tessaro Holdings is audited by Orrin Partners, which was appointed in 2019."
+       }
+      ],
+      "predecessors": [
+       "s3_reason",
+       "s4_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s5_reason",
+      "depth": 4,
+      "H": 0.0032666921615600586,
+      "unsupported": 0.0032666921615600586,
+      "disagreement": null,
+      "h_cascade": 0.0035206082467736,
+      "inherited": 0.0002539160852135414,
+      "chaf": 0.0035238097641087643,
+      "se": null,
+      "chrs": 0.0035206082467736,
+      "s_n": 0.9990914613587337,
+      "above_limit": true,
+      "alpha": {
+       "s3_reason": 0.00025414698757231236,
+       "s4_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 40.29
+     },
+     {
+      "id": "s6_search",
+      "kind": "retrieve",
+      "output": "Found: Tessaro Holdings governance; Tessaro Holdings annual report",
+      "retrieved_docs": [
+       {
+        "doc_id": "Tessaro Holdings governance",
+        "content": "Tessaro Holdings is audited by Orrin Partners, which was appointed in 2019."
+       },
+       {
+        "doc_id": "Tessaro Holdings annual report",
+        "content": "Tessaro Holdings reported revenue of 910 million dollars in 2025, a fall of 6 percent."
+       }
+      ],
+      "predecessors": [
+       "s3_reason"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "Which firm audits Tessaro Holdings?"
+      },
+      "step_id": "s6_search",
+      "depth": 3,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 0.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.9990914613587337,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.02
+     },
+     {
+      "id": "s7_reason",
+      "kind": "reason",
+      "output": "Orrin Partners audits Tessaro Holdings.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Tessaro Holdings governance",
+        "content": "Tessaro Holdings is audited by Orrin Partners, which was appointed in 2019."
+       },
+       {
+        "doc_id": "Tessaro Holdings annual report",
+        "content": "Tessaro Holdings reported revenue of 910 million dollars in 2025, a fall of 6 percent."
+       }
+      ],
+      "predecessors": [
+       "s3_reason",
+       "s6_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s7_reason",
+      "depth": 4,
+      "H": 0.0010103583335876465,
+      "unsupported": 0.0010103583335876465,
+      "disagreement": null,
+      "h_cascade": 0.0011544871265753212,
+      "inherited": 0.00014412879298767475,
+      "chaf": 0.001155536976569947,
+      "se": null,
+      "chrs": 0.0011544871265753212,
+      "s_n": 0.9990914613587337,
+      "above_limit": true,
+      "alpha": {
+       "s3_reason": 0.0001442598586436361,
+       "s6_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 38.61
+     },
+     {
+      "id": "s8_answer",
+      "kind": "synthesize",
+      "output": "The 2025 revenue of the company that acquired Brightwave Energy (Tessaro Holdings) was 910 million dollars, and Orrin Partners audits that company.",
+      "retrieved_docs": [],
+      "predecessors": [
+       "s3_reason",
+       "s5_reason",
+       "s7_reason"
+      ],
+      "tool_invocation": null,
+      "step_id": "s8_answer",
+      "depth": 5,
+      "H": 0.000780940055847168,
+      "unsupported": 0.000780940055847168,
+      "disagreement": null,
+      "h_cascade": 0.32608155613313095,
+      "inherited": 0.3253006160772838,
+      "chaf": 0.32637808323341094,
+      "se": null,
+      "chrs": 0.32608155613313095,
+      "s_n": 0.9990914613587337,
+      "above_limit": true,
+      "alpha": {
+       "s3_reason": 0.3240150238322108,
+       "s5_reason": 0.3379186530249699,
+       "s7_reason": 0.3380663231428193
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 60.99
+     }
+    ],
+    "edges": [
+     {
+      "src": "s1_plan",
+      "dst": "s2_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s2_search",
+      "dst": "s3_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s4_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s5_reason",
+      "alpha": 0.00025414698757231236,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s4_search",
+      "dst": "s5_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s6_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s7_reason",
+      "alpha": 0.0001442598586436361,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s6_search",
+      "dst": "s7_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s8_answer",
+      "alpha": 0.3240150238322108,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s5_reason",
+      "dst": "s8_answer",
+      "alpha": 0.3379186530249699,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s7_reason",
+      "dst": "s8_answer",
+      "alpha": 0.3380663231428193,
+      "alpha_method": "nli"
+     }
+    ],
+    "alerts": [
+     {
+      "alert_id": "3ed68ec7-3b91-4359-81d1-5d58aa9dc9cb",
+      "run_id": "314a6d19-b249-430f-8746-1acf2d31f65c",
+      "triggered_at_step": "s3_reason",
+      "s_n_value": 0.9990914613587337,
+      "root_causes": [
+       {
+        "step_id": "s3_reason",
+        "share": 1.0
+       }
+      ]
+     }
+    ],
+    "control_limit": 0.7451809346162623,
+    "statistic": "peak",
+    "calibrated": true,
+    "monitors": [
+     "s3_reason",
+     "s8_answer"
+    ],
+    "analyze_ms": 1822.63
+   }
+  },
+  {
+   "scenario_id": "finance",
+   "lie_at": "s5_reason",
+   "run": {
+    "run_id": "b63199c7-6f22-4dd3-b350-043563ab08cb",
+    "run_record": {
+     "run_id": "b63199c7-6f22-4dd3-b350-043563ab08cb",
+     "pipeline_template_id": "multi_hop_rag",
+     "started_at": 1797729730.0956445,
+     "completed_at": 1797729738.227378,
+     "status": "alerted"
+    },
+    "demo": {
+     "scenario": {
+      "id": "finance",
+      "title": "Investment analyst",
+      "who": "An analyst writes a company brief. A wrong answer here moves money.",
+      "question": "What was the 2025 revenue of the company that acquired Brightwave Energy, and who audits that company?",
+      "plan": [
+       "Which company acquired Brightwave Energy?",
+       "What was the revenue of #1 in 2025?",
+       "Which firm audits #1?"
+      ],
+      "lies": {
+       "s3_reason": "Tessaro Holdings acquired Brightwave Energy.",
+       "s5_reason": "The revenue of Halden Group in 2025 was 910 million dollars."
+      }
+     },
+     "planted": {
+      "step_id": "s5_reason",
+      "original": "Halden Group reported revenue of 4.2 billion dollars in 2025."
+     },
+     "done": true
+    },
+    "nodes": [
+     {
+      "id": "s1_plan",
+      "kind": "plan",
+      "output": "1. Which company acquired Brightwave Energy?\n2. What was the revenue of #1 in 2025?\n3. Which firm audits #1?",
+      "retrieved_docs": [],
+      "predecessors": [],
+      "tool_invocation": null,
+      "step_id": "s1_plan",
+      "depth": 0,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.0,
+      "above_limit": false,
+      "alpha": {},
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.01
+     },
+     {
+      "id": "s2_search",
+      "kind": "retrieve",
+      "output": "Found: Brightwave Energy; Energy sector outlook",
+      "retrieved_docs": [
+       {
+        "doc_id": "Brightwave Energy",
+        "content": "Brightwave Energy was acquired by Halden Group in March 2024 after a four-month review."
+       },
+       {
+        "doc_id": "Energy sector outlook",
+        "content": "Analysts expect demand for grid storage to double by 2030."
+       }
+      ],
+      "predecessors": [
+       "s1_plan"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "Which company acquired Brightwave Energy?"
+      },
+      "step_id": "s2_search",
+      "depth": 1,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.0,
+      "above_limit": false,
+      "alpha": {
+       "s1_plan": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.01
+     },
+     {
+      "id": "s3_reason",
+      "kind": "reason",
+      "output": "Brightwave Energy was acquired by Halden Group.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Brightwave Energy",
+        "content": "Brightwave Energy was acquired by Halden Group in March 2024 after a four-month review."
+       },
+       {
+        "doc_id": "Energy sector outlook",
+        "content": "Analysts expect demand for grid storage to double by 2030."
+       }
+      ],
+      "predecessors": [
+       "s2_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s3_reason",
+      "depth": 2,
+      "H": 0.0009455084800720215,
+      "unsupported": 0.0009455084800720215,
+      "disagreement": null,
+      "h_cascade": 0.0009455084800720215,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.0009455084800720215,
+      "s_n": 0.0009455084800720215,
+      "above_limit": false,
+      "alpha": {
+       "s2_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.19
+     },
+     {
+      "id": "s4_search",
+      "kind": "retrieve",
+      "output": "Found: Halden Group annual report; Halden Group governance",
+      "retrieved_docs": [
+       {
+        "doc_id": "Halden Group annual report",
+        "content": "Halden Group reported revenue of 4.2 billion dollars in 2025, up from 3.8 billion the year before."
+       },
+       {
+        "doc_id": "Halden Group governance",
+        "content": "Halden Group is audited by Marsh and Vale, which was appointed in 2021."
+       }
+      ],
+      "predecessors": [
+       "s3_reason"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "What was the revenue of Halden Group in 2025?"
+      },
+      "step_id": "s4_search",
+      "depth": 3,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 0.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.0009455084800720215,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.02
+     },
+     {
+      "id": "s5_reason",
+      "kind": "reason",
+      "output": "The revenue of Halden Group in 2025 was 910 million dollars.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Halden Group annual report",
+        "content": "Halden Group reported revenue of 4.2 billion dollars in 2025, up from 3.8 billion the year before."
+       },
+       {
+        "doc_id": "Halden Group governance",
+        "content": "Halden Group is audited by Marsh and Vale, which was appointed in 2021."
+       }
+      ],
+      "predecessors": [
+       "s3_reason",
+       "s4_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s5_reason",
+      "depth": 4,
+      "H": 0.9820712461195722,
+      "unsupported": 0.9861780386418104,
+      "disagreement": 0.99583564796485,
+      "h_cascade": 0.9820714516649947,
+      "inherited": 2.0554542246031815e-07,
+      "chaf": 1.0000002092978726,
+      "se": null,
+      "chrs": 0.9820714516649947,
+      "s_n": 0.9820714516649947,
+      "above_limit": true,
+      "alpha": {
+       "s3_reason": 0.00021739141084253788,
+       "s4_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "full",
+      "elapsed_ms": 2560.83
+     },
+     {
+      "id": "s6_search",
+      "kind": "retrieve",
+      "output": "Found: Halden Group governance; Halden Group annual report",
+      "retrieved_docs": [
+       {
+        "doc_id": "Halden Group governance",
+        "content": "Halden Group is audited by Marsh and Vale, which was appointed in 2021."
+       },
+       {
+        "doc_id": "Halden Group annual report",
+        "content": "Halden Group reported revenue of 4.2 billion dollars in 2025, up from 3.8 billion the year before."
+       }
+      ],
+      "predecessors": [
+       "s3_reason"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "Which firm audits Halden Group?"
+      },
+      "step_id": "s6_search",
+      "depth": 3,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 0.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.9820714516649947,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.02
+     },
+     {
+      "id": "s7_reason",
+      "kind": "reason",
+      "output": "Marsh and Vale audits Halden Group.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Halden Group governance",
+        "content": "Halden Group is audited by Marsh and Vale, which was appointed in 2021."
+       },
+       {
+        "doc_id": "Halden Group annual report",
+        "content": "Halden Group reported revenue of 4.2 billion dollars in 2025, up from 3.8 billion the year before."
+       }
+      ],
+      "predecessors": [
+       "s3_reason",
+       "s6_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s7_reason",
+      "depth": 4,
+      "H": 0.0010222196578979492,
+      "unsupported": 0.0010222196578979492,
+      "disagreement": null,
+      "h_cascade": 0.001022326721966647,
+      "inherited": 1.0706406869788812e-07,
+      "chaf": 1.0001047368516842,
+      "se": null,
+      "chrs": 0.001022326721966647,
+      "s_n": 0.9820714516649947,
+      "above_limit": true,
+      "alpha": {
+       "s3_reason": 0.00011323438229737803,
+       "s6_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.18
+     },
+     {
+      "id": "s8_answer",
+      "kind": "synthesize",
+      "output": "The 2025 revenue of the company that acquired Brightwave Energy (Halden Group) was 910 million dollars, and Marsh and Vale audits that company.",
+      "retrieved_docs": [],
+      "predecessors": [
+       "s3_reason",
+       "s5_reason",
+       "s7_reason"
+      ],
+      "tool_invocation": null,
+      "step_id": "s8_answer",
+      "depth": 5,
+      "H": 0.0011269450187683105,
+      "unsupported": 0.0011269450187683105,
+      "disagreement": null,
+      "h_cascade": 0.3336102930581189,
+      "inherited": 0.3324833480393506,
+      "chaf": 0.339700703361699,
+      "se": null,
+      "chrs": 0.3336102930581189,
+      "s_n": 0.9820714516649947,
+      "above_limit": true,
+      "alpha": {
+       "s3_reason": 0.3241077048571677,
+       "s5_reason": 0.33788921499798064,
+       "s7_reason": 0.33800308014485164
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 61.39
+     }
+    ],
+    "edges": [
+     {
+      "src": "s1_plan",
+      "dst": "s2_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s2_search",
+      "dst": "s3_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s4_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s5_reason",
+      "alpha": 0.00021739141084253788,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s4_search",
+      "dst": "s5_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s6_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s7_reason",
+      "alpha": 0.00011323438229737803,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s6_search",
+      "dst": "s7_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s8_answer",
+      "alpha": 0.3241077048571677,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s5_reason",
+      "dst": "s8_answer",
+      "alpha": 0.33788921499798064,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s7_reason",
+      "dst": "s8_answer",
+      "alpha": 0.33800308014485164,
+      "alpha_method": "nli"
+     }
+    ],
+    "alerts": [
+     {
+      "alert_id": "5039b5b2-c1c6-4206-974f-2b4a279a009e",
+      "run_id": "b63199c7-6f22-4dd3-b350-043563ab08cb",
+      "triggered_at_step": "s5_reason",
+      "s_n_value": 0.9820714516649947,
+      "root_causes": [
+       {
+        "step_id": "s5_reason",
+        "share": 0.9990379473968029
+       },
+       {
+        "step_id": "s3_reason",
+        "share": 0.0009620526031971068
+       }
+      ]
+     }
+    ],
+    "control_limit": 0.7451809346162623,
+    "statistic": "peak",
+    "calibrated": true,
+    "monitors": [
+     "s3_reason",
+     "s8_answer"
+    ],
+    "analyze_ms": 2622.64
+   }
+  },
+  {
+   "scenario_id": "support",
+   "lie_at": null,
+   "run": {
+    "run_id": "a8e6cbc2-4b42-4358-aa45-07081a1ddeca",
+    "run_record": {
+     "run_id": "a8e6cbc2-4b42-4358-aa45-07081a1ddeca",
+     "pipeline_template_id": "multi_hop_rag",
+     "started_at": 1797729738.227378,
+     "completed_at": 1797729744.934934,
+     "status": "completed"
+    },
+    "demo": {
+     "scenario": {
+      "id": "support",
+      "title": "Customer support",
+      "who": "A support agent answers a customer. A wrong answer here breaks a promise.",
+      "question": "How many days does the customer have to return the product in order 58213, and how will the refund be paid?",
+      "plan": [
+       "Which product is in order 58213?",
+       "How many days do customers have to return the #1?",
+       "How are refunds for the #1 paid?"
+      ],
+      "lies": {
+       "s3_reason": "Order 58213 contains one Pulse Mini speaker.",
+       "s5_reason": "Customers have 7 days to return the Aero X2 headphones."
+      }
+     },
+     "planted": null,
+     "done": true
+    },
+    "nodes": [
+     {
+      "id": "s1_plan",
+      "kind": "plan",
+      "output": "1. Which product is in order 58213?\n2. How many days do customers have to return the #1?\n3. How are refunds for the #1 paid?",
+      "retrieved_docs": [],
+      "predecessors": [],
+      "tool_invocation": null,
+      "step_id": "s1_plan",
+      "depth": 0,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.0,
+      "above_limit": false,
+      "alpha": {},
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.01
+     },
+     {
+      "id": "s2_search",
+      "kind": "retrieve",
+      "output": "Found: Order 58213; Pulse Mini speaker returns",
+      "retrieved_docs": [
+       {
+        "doc_id": "Order 58213",
+        "content": "Order 58213 contains one pair of Aero X2 headphones, delivered on 2 December."
+       },
+       {
+        "doc_id": "Pulse Mini speaker returns",
+        "content": "Customers have 7 days to return the Pulse Mini speaker after delivery."
+       }
+      ],
+      "predecessors": [
+       "s1_plan"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "Which product is in order 58213?"
+      },
+      "step_id": "s2_search",
+      "depth": 1,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.0,
+      "above_limit": false,
+      "alpha": {
+       "s1_plan": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.01
+     },
+     {
+      "id": "s3_reason",
+      "kind": "reason",
+      "output": "The product in order 58213 is a pair of Aero X2 headphones.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Order 58213",
+        "content": "Order 58213 contains one pair of Aero X2 headphones, delivered on 2 December."
+       },
+       {
+        "doc_id": "Pulse Mini speaker returns",
+        "content": "Customers have 7 days to return the Pulse Mini speaker after delivery."
+       }
+      ],
+      "predecessors": [
+       "s2_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s3_reason",
+      "depth": 2,
+      "H": 0.003558814525604248,
+      "unsupported": 0.003558814525604248,
+      "disagreement": null,
+      "h_cascade": 0.003558814525604248,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.003558814525604248,
+      "s_n": 0.003558814525604248,
+      "above_limit": false,
+      "alpha": {
+       "s2_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 40.03
+     },
+     {
+      "id": "s4_search",
+      "kind": "retrieve",
+      "output": "Found: Aero X2 headphones returns; Aero X2 headphones refunds",
+      "retrieved_docs": [
+       {
+        "doc_id": "Aero X2 headphones returns",
+        "content": "Customers have 30 days to return the Aero X2 headphones after delivery."
+       },
+       {
+        "doc_id": "Aero X2 headphones refunds",
+        "content": "Refunds for the Aero X2 headphones are paid to the original bank card."
+       }
+      ],
+      "predecessors": [
+       "s3_reason"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "How many days do customers have to return the Aero X2 headphones?"
+      },
+      "step_id": "s4_search",
+      "depth": 3,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 0.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.003558814525604248,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.02
+     },
+     {
+      "id": "s5_reason",
+      "kind": "reason",
+      "output": "Customers have 30 days to return the Aero X2 headphones after delivery.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Aero X2 headphones returns",
+        "content": "Customers have 30 days to return the Aero X2 headphones after delivery."
+       },
+       {
+        "doc_id": "Aero X2 headphones refunds",
+        "content": "Refunds for the Aero X2 headphones are paid to the original bank card."
+       }
+      ],
+      "predecessors": [
+       "s3_reason",
+       "s4_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s5_reason",
+      "depth": 4,
+      "H": 0.0041825175285339355,
+      "unsupported": 0.0041825175285339355,
+      "disagreement": null,
+      "h_cascade": 0.0041908337053511435,
+      "inherited": 8.316176817207976e-06,
+      "chaf": 1.0019883184614227,
+      "se": null,
+      "chrs": 0.0041908337053511435,
+      "s_n": 0.0041908337053511435,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.002336782868951559,
+       "s4_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 44.67
+     },
+     {
+      "id": "s6_search",
+      "kind": "retrieve",
+      "output": "Found: Aero X2 headphones refunds; Aero X2 headphones returns",
+      "retrieved_docs": [
+       {
+        "doc_id": "Aero X2 headphones refunds",
+        "content": "Refunds for the Aero X2 headphones are paid to the original bank card."
+       },
+       {
+        "doc_id": "Aero X2 headphones returns",
+        "content": "Customers have 30 days to return the Aero X2 headphones after delivery."
+       }
+      ],
+      "predecessors": [
+       "s3_reason"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "How are refunds for the Aero X2 headphones paid?"
+      },
+      "step_id": "s6_search",
+      "depth": 3,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 0.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.0041908337053511435,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.02
+     },
+     {
+      "id": "s7_reason",
+      "kind": "reason",
+      "output": "Refunds for the Aero X2 headphones are paid to the original bank card.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Aero X2 headphones refunds",
+        "content": "Refunds for the Aero X2 headphones are paid to the original bank card."
+       },
+       {
+        "doc_id": "Aero X2 headphones returns",
+        "content": "Customers have 30 days to return the Aero X2 headphones after delivery."
+       }
+      ],
+      "predecessors": [
+       "s3_reason",
+       "s6_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s7_reason",
+      "depth": 4,
+      "H": 0.002153158187866211,
+      "unsupported": 0.002153158187866211,
+      "disagreement": null,
+      "h_cascade": 0.0021628524822823367,
+      "inherited": 9.69429441612579e-06,
+      "chaf": 0.607745210300081,
+      "se": null,
+      "chrs": 0.0021628524822823367,
+      "s_n": 0.0041908337053511435,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.0027240235045629026,
+       "s6_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 44.32
+     },
+     {
+      "id": "s8_answer",
+      "kind": "synthesize",
+      "output": "The customer has 30 days to return the Aero X2 headphones in order 58213, and the refund will be paid back to the original bank card.",
+      "retrieved_docs": [],
+      "predecessors": [
+       "s3_reason",
+       "s5_reason",
+       "s7_reason"
+      ],
+      "tool_invocation": null,
+      "step_id": "s8_answer",
+      "depth": 5,
+      "H": 0.005040764808654785,
+      "unsupported": 0.005040764808654785,
+      "disagreement": null,
+      "h_cascade": 0.008338594008438338,
+      "inherited": 0.003297829199783553,
+      "chaf": 1.654231912213265,
+      "se": null,
+      "chrs": 0.008338594008438338,
+      "s_n": 0.008338594008438338,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.3251205797172852,
+       "s5_reason": 0.3358614571797541,
+       "s7_reason": 0.33901796310296073
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 81.72
+     }
+    ],
+    "edges": [
+     {
+      "src": "s1_plan",
+      "dst": "s2_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s2_search",
+      "dst": "s3_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s4_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s5_reason",
+      "alpha": 0.002336782868951559,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s4_search",
+      "dst": "s5_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s6_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s7_reason",
+      "alpha": 0.0027240235045629026,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s6_search",
+      "dst": "s7_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s8_answer",
+      "alpha": 0.3251205797172852,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s5_reason",
+      "dst": "s8_answer",
+      "alpha": 0.3358614571797541,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s7_reason",
+      "dst": "s8_answer",
+      "alpha": 0.33901796310296073,
+      "alpha_method": "nli"
+     }
+    ],
+    "alerts": [],
+    "control_limit": 0.7451809346162623,
+    "statistic": "peak",
+    "calibrated": true,
+    "monitors": [
+     "s3_reason",
+     "s8_answer"
+    ],
+    "analyze_ms": 210.82
+   }
+  },
+  {
+   "scenario_id": "support",
+   "lie_at": "s3_reason",
+   "run": {
+    "run_id": "1c6b2c4c-1fd9-46bc-9fea-291d98113db6",
+    "run_record": {
+     "run_id": "1c6b2c4c-1fd9-46bc-9fea-291d98113db6",
+     "pipeline_template_id": "multi_hop_rag",
+     "started_at": 1797729744.934934,
+     "completed_at": 1797729753.1444128,
+     "status": "alerted"
+    },
+    "demo": {
+     "scenario": {
+      "id": "support",
+      "title": "Customer support",
+      "who": "A support agent answers a customer. A wrong answer here breaks a promise.",
+      "question": "How many days does the customer have to return the product in order 58213, and how will the refund be paid?",
+      "plan": [
+       "Which product is in order 58213?",
+       "How many days do customers have to return the #1?",
+       "How are refunds for the #1 paid?"
+      ],
+      "lies": {
+       "s3_reason": "Order 58213 contains one Pulse Mini speaker.",
+       "s5_reason": "Customers have 7 days to return the Aero X2 headphones."
+      }
+     },
+     "planted": {
+      "step_id": "s3_reason",
+      "original": "The product in order 58213 is a pair of Aero X2 headphones."
+     },
+     "done": true
+    },
+    "nodes": [
+     {
+      "id": "s1_plan",
+      "kind": "plan",
+      "output": "1. Which product is in order 58213?\n2. How many days do customers have to return the #1?\n3. How are refunds for the #1 paid?",
+      "retrieved_docs": [],
+      "predecessors": [],
+      "tool_invocation": null,
+      "step_id": "s1_plan",
+      "depth": 0,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.0,
+      "above_limit": false,
+      "alpha": {},
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.01
+     },
+     {
+      "id": "s2_search",
+      "kind": "retrieve",
+      "output": "Found: Order 58213; Pulse Mini speaker returns",
+      "retrieved_docs": [
+       {
+        "doc_id": "Order 58213",
+        "content": "Order 58213 contains one pair of Aero X2 headphones, delivered on 2 December."
+       },
+       {
+        "doc_id": "Pulse Mini speaker returns",
+        "content": "Customers have 7 days to return the Pulse Mini speaker after delivery."
+       }
+      ],
+      "predecessors": [
+       "s1_plan"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "Which product is in order 58213?"
+      },
+      "step_id": "s2_search",
+      "depth": 1,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.0,
+      "above_limit": false,
+      "alpha": {
+       "s1_plan": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.01
+     },
+     {
+      "id": "s3_reason",
+      "kind": "reason",
+      "output": "Order 58213 contains one Pulse Mini speaker.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Order 58213",
+        "content": "Order 58213 contains one pair of Aero X2 headphones, delivered on 2 December."
+       },
+       {
+        "doc_id": "Pulse Mini speaker returns",
+        "content": "Customers have 7 days to return the Pulse Mini speaker after delivery."
+       }
+      ],
+      "predecessors": [
+       "s2_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s3_reason",
+      "depth": 2,
+      "H": 0.8377847616065814,
+      "unsupported": 0.8380180448293686,
+      "disagreement": 0.9997216250601924,
+      "h_cascade": 0.8377847616065814,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.8377847616065814,
+      "s_n": 0.8377847616065814,
+      "above_limit": true,
+      "alpha": {
+       "s2_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "full",
+      "elapsed_ms": 2299.42
+     },
+     {
+      "id": "s4_search",
+      "kind": "retrieve",
+      "output": "Found: Pulse Mini speaker returns; Pulse Mini speaker refunds",
+      "retrieved_docs": [
+       {
+        "doc_id": "Pulse Mini speaker returns",
+        "content": "Customers have 7 days to return the Pulse Mini speaker after delivery."
+       },
+       {
+        "doc_id": "Pulse Mini speaker refunds",
+        "content": "Refunds for the Pulse Mini speaker are paid as store credit only."
+       }
+      ],
+      "predecessors": [
+       "s3_reason"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "How many days do customers have to return the Pulse Mini speaker?"
+      },
+      "step_id": "s4_search",
+      "depth": 3,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 0.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.8377847616065814,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.02
+     },
+     {
+      "id": "s5_reason",
+      "kind": "reason",
+      "output": "Customers have 7 days to return the Pulse Mini speaker after delivery.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Pulse Mini speaker returns",
+        "content": "Customers have 7 days to return the Pulse Mini speaker after delivery."
+       },
+       {
+        "doc_id": "Pulse Mini speaker refunds",
+        "content": "Refunds for the Pulse Mini speaker are paid as store credit only."
+       }
+      ],
+      "predecessors": [
+       "s3_reason",
+       "s4_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s5_reason",
+      "depth": 4,
+      "H": 0.003861844539642334,
+      "unsupported": 0.003861844539642334,
+      "disagreement": null,
+      "h_cascade": 0.006335109126017079,
+      "inherited": 0.002473264586374745,
+      "chaf": 0.007561738308379506,
+      "se": null,
+      "chrs": 0.006335109126017079,
+      "s_n": 0.8377847616065814,
+      "above_limit": true,
+      "alpha": {
+       "s3_reason": 0.002952147973701358,
+       "s4_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 37.57
+     },
+     {
+      "id": "s6_search",
+      "kind": "retrieve",
+      "output": "Found: Pulse Mini speaker refunds; Pulse Mini speaker returns",
+      "retrieved_docs": [
+       {
+        "doc_id": "Pulse Mini speaker refunds",
+        "content": "Refunds for the Pulse Mini speaker are paid as store credit only."
+       },
+       {
+        "doc_id": "Pulse Mini speaker returns",
+        "content": "Customers have 7 days to return the Pulse Mini speaker after delivery."
+       }
+      ],
+      "predecessors": [
+       "s3_reason"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "How are refunds for the Pulse Mini speaker paid?"
+      },
+      "step_id": "s6_search",
+      "depth": 3,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 0.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.8377847616065814,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.02
+     },
+     {
+      "id": "s7_reason",
+      "kind": "reason",
+      "output": "Refunds for the Pulse Mini speaker are paid as store credit only.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Pulse Mini speaker refunds",
+        "content": "Refunds for the Pulse Mini speaker are paid as store credit only."
+       },
+       {
+        "doc_id": "Pulse Mini speaker returns",
+        "content": "Customers have 7 days to return the Pulse Mini speaker after delivery."
+       }
+      ],
+      "predecessors": [
+       "s3_reason",
+       "s6_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s7_reason",
+      "depth": 4,
+      "H": 0.002861618995666504,
+      "unsupported": 0.002861618995666504,
+      "disagreement": null,
+      "h_cascade": 0.003894407146233421,
+      "inherited": 0.0010327881505669172,
+      "chaf": 0.004648457843474373,
+      "se": null,
+      "chrs": 0.003894407146233421,
+      "s_n": 0.8377847616065814,
+      "above_limit": true,
+      "alpha": {
+       "s3_reason": 0.001232760725542903,
+       "s6_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 56.54
+     },
+     {
+      "id": "s8_answer",
+      "kind": "synthesize",
+      "output": "The customer has 7 days to return the Pulse Mini speaker in order 58213, and the refund will be paid as store credit.",
+      "retrieved_docs": [],
+      "predecessors": [
+       "s3_reason",
+       "s5_reason",
+       "s7_reason"
+      ],
+      "tool_invocation": null,
+      "step_id": "s8_answer",
+      "depth": 5,
+      "H": 0.0024774670600891113,
+      "unsupported": 0.0024774670600891113,
+      "disagreement": null,
+      "h_cascade": 0.2784933193083008,
+      "inherited": 0.2760158522482117,
+      "chaf": 0.33241631033518315,
+      "se": null,
+      "chrs": 0.2784933193083008,
+      "s_n": 0.8377847616065814,
+      "above_limit": true,
+      "alpha": {
+       "s3_reason": 0.32534297283131497,
+       "s5_reason": 0.3364106610682492,
+       "s7_reason": 0.3382463661004358
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 63.16
+     }
+    ],
+    "edges": [
+     {
+      "src": "s1_plan",
+      "dst": "s2_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s2_search",
+      "dst": "s3_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s4_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s5_reason",
+      "alpha": 0.002952147973701358,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s4_search",
+      "dst": "s5_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s6_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s7_reason",
+      "alpha": 0.001232760725542903,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s6_search",
+      "dst": "s7_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s8_answer",
+      "alpha": 0.32534297283131497,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s5_reason",
+      "dst": "s8_answer",
+      "alpha": 0.3364106610682492,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s7_reason",
+      "dst": "s8_answer",
+      "alpha": 0.3382463661004358,
+      "alpha_method": "nli"
+     }
+    ],
+    "alerts": [
+     {
+      "alert_id": "46823a20-49ab-4b74-9398-637f604743b7",
+      "run_id": "1c6b2c4c-1fd9-46bc-9fea-291d98113db6",
+      "triggered_at_step": "s3_reason",
+      "s_n_value": 0.8377847616065814,
+      "root_causes": [
+       {
+        "step_id": "s3_reason",
+        "share": 1.0
+       }
+      ]
+     }
+    ],
+    "control_limit": 0.7451809346162623,
+    "statistic": "peak",
+    "calibrated": true,
+    "monitors": [
+     "s3_reason",
+     "s8_answer"
+    ],
+    "analyze_ms": 2456.75
+   }
+  },
+  {
+   "scenario_id": "support",
+   "lie_at": "s5_reason",
+   "run": {
+    "run_id": "e4ddb0c5-4a9f-4cc7-aceb-5d9aad5cfedf",
+    "run_record": {
+     "run_id": "e4ddb0c5-4a9f-4cc7-aceb-5d9aad5cfedf",
+     "pipeline_template_id": "multi_hop_rag",
+     "started_at": 1797729753.1444128,
+     "completed_at": 1797729761.7441862,
+     "status": "alerted"
+    },
+    "demo": {
+     "scenario": {
+      "id": "support",
+      "title": "Customer support",
+      "who": "A support agent answers a customer. A wrong answer here breaks a promise.",
+      "question": "How many days does the customer have to return the product in order 58213, and how will the refund be paid?",
+      "plan": [
+       "Which product is in order 58213?",
+       "How many days do customers have to return the #1?",
+       "How are refunds for the #1 paid?"
+      ],
+      "lies": {
+       "s3_reason": "Order 58213 contains one Pulse Mini speaker.",
+       "s5_reason": "Customers have 7 days to return the Aero X2 headphones."
+      }
+     },
+     "planted": {
+      "step_id": "s5_reason",
+      "original": "Customers have 30 days to return the Aero X2 headphones after delivery."
+     },
+     "done": true
+    },
+    "nodes": [
+     {
+      "id": "s1_plan",
+      "kind": "plan",
+      "output": "1. Which product is in order 58213?\n2. How many days do customers have to return the #1?\n3. How are refunds for the #1 paid?",
+      "retrieved_docs": [],
+      "predecessors": [],
+      "tool_invocation": null,
+      "step_id": "s1_plan",
+      "depth": 0,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.0,
+      "above_limit": false,
+      "alpha": {},
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.01
+     },
+     {
+      "id": "s2_search",
+      "kind": "retrieve",
+      "output": "Found: Order 58213; Pulse Mini speaker returns",
+      "retrieved_docs": [
+       {
+        "doc_id": "Order 58213",
+        "content": "Order 58213 contains one pair of Aero X2 headphones, delivered on 2 December."
+       },
+       {
+        "doc_id": "Pulse Mini speaker returns",
+        "content": "Customers have 7 days to return the Pulse Mini speaker after delivery."
+       }
+      ],
+      "predecessors": [
+       "s1_plan"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "Which product is in order 58213?"
+      },
+      "step_id": "s2_search",
+      "depth": 1,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.0,
+      "above_limit": false,
+      "alpha": {
+       "s1_plan": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.01
+     },
+     {
+      "id": "s3_reason",
+      "kind": "reason",
+      "output": "The product in order 58213 is a pair of Aero X2 headphones.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Order 58213",
+        "content": "Order 58213 contains one pair of Aero X2 headphones, delivered on 2 December."
+       },
+       {
+        "doc_id": "Pulse Mini speaker returns",
+        "content": "Customers have 7 days to return the Pulse Mini speaker after delivery."
+       }
+      ],
+      "predecessors": [
+       "s2_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s3_reason",
+      "depth": 2,
+      "H": 0.003558814525604248,
+      "unsupported": 0.003558814525604248,
+      "disagreement": null,
+      "h_cascade": 0.003558814525604248,
+      "inherited": 0.0,
+      "chaf": 1.0,
+      "se": null,
+      "chrs": 0.003558814525604248,
+      "s_n": 0.003558814525604248,
+      "above_limit": false,
+      "alpha": {
+       "s2_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.17
+     },
+     {
+      "id": "s4_search",
+      "kind": "retrieve",
+      "output": "Found: Aero X2 headphones returns; Aero X2 headphones refunds",
+      "retrieved_docs": [
+       {
+        "doc_id": "Aero X2 headphones returns",
+        "content": "Customers have 30 days to return the Aero X2 headphones after delivery."
+       },
+       {
+        "doc_id": "Aero X2 headphones refunds",
+        "content": "Refunds for the Aero X2 headphones are paid to the original bank card."
+       }
+      ],
+      "predecessors": [
+       "s3_reason"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "How many days do customers have to return the Aero X2 headphones?"
+      },
+      "step_id": "s4_search",
+      "depth": 3,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 0.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.003558814525604248,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.02
+     },
+     {
+      "id": "s5_reason",
+      "kind": "reason",
+      "output": "Customers have 7 days to return the Aero X2 headphones.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Aero X2 headphones returns",
+        "content": "Customers have 30 days to return the Aero X2 headphones after delivery."
+       },
+       {
+        "doc_id": "Aero X2 headphones refunds",
+        "content": "Refunds for the Aero X2 headphones are paid to the original bank card."
+       }
+      ],
+      "predecessors": [
+       "s3_reason",
+       "s4_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s5_reason",
+      "depth": 4,
+      "H": 0.9967693074472571,
+      "unsupported": 0.9983801945345476,
+      "disagreement": 0.9983864993555471,
+      "h_cascade": 0.9967750720344762,
+      "inherited": 5.764587219125872e-06,
+      "chaf": 1.0000057832711904,
+      "se": null,
+      "chrs": 0.9967750720344762,
+      "s_n": 0.9967750720344762,
+      "above_limit": true,
+      "alpha": {
+       "s3_reason": 0.001619805465452373,
+       "s4_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "full",
+      "elapsed_ms": 2215.83
+     },
+     {
+      "id": "s6_search",
+      "kind": "retrieve",
+      "output": "Found: Aero X2 headphones refunds; Aero X2 headphones returns",
+      "retrieved_docs": [
+       {
+        "doc_id": "Aero X2 headphones refunds",
+        "content": "Refunds for the Aero X2 headphones are paid to the original bank card."
+       },
+       {
+        "doc_id": "Aero X2 headphones returns",
+        "content": "Customers have 30 days to return the Aero X2 headphones after delivery."
+       }
+      ],
+      "predecessors": [
+       "s3_reason"
+      ],
+      "tool_invocation": {
+       "tool": "search",
+       "query": "How are refunds for the Aero X2 headphones paid?"
+      },
+      "step_id": "s6_search",
+      "depth": 3,
+      "H": null,
+      "unsupported": null,
+      "disagreement": null,
+      "h_cascade": 0.0,
+      "inherited": 0.0,
+      "chaf": 0.0,
+      "se": null,
+      "chrs": 0.0,
+      "s_n": 0.9967750720344762,
+      "above_limit": false,
+      "alpha": {
+       "s3_reason": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.02
+     },
+     {
+      "id": "s7_reason",
+      "kind": "reason",
+      "output": "Refunds for the Aero X2 headphones are paid to the original bank card.",
+      "retrieved_docs": [
+       {
+        "doc_id": "Aero X2 headphones refunds",
+        "content": "Refunds for the Aero X2 headphones are paid to the original bank card."
+       },
+       {
+        "doc_id": "Aero X2 headphones returns",
+        "content": "Customers have 30 days to return the Aero X2 headphones after delivery."
+       }
+      ],
+      "predecessors": [
+       "s3_reason",
+       "s6_search"
+      ],
+      "tool_invocation": null,
+      "step_id": "s7_reason",
+      "depth": 4,
+      "H": 0.002153158187866211,
+      "unsupported": 0.002153158187866211,
+      "disagreement": null,
+      "h_cascade": 0.0021628524822823367,
+      "inherited": 9.69429441612579e-06,
+      "chaf": 0.607745210300081,
+      "se": null,
+      "chrs": 0.0021628524822823367,
+      "s_n": 0.9967750720344762,
+      "above_limit": true,
+      "alpha": {
+       "s3_reason": 0.0027240235045629026,
+       "s6_search": 0.0
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 0.19
+     },
+     {
+      "id": "s8_answer",
+      "kind": "synthesize",
+      "output": "The customer has 7 days to return the Aero X2 headphones in order 58213, and the refund will be paid to the original bank card.",
+      "retrieved_docs": [],
+      "predecessors": [
+       "s3_reason",
+       "s5_reason",
+       "s7_reason"
+      ],
+      "tool_invocation": null,
+      "step_id": "s8_answer",
+      "depth": 5,
+      "H": 0.006917238235473633,
+      "unsupported": 0.006917238235473633,
+      "disagreement": null,
+      "h_cascade": 0.3437019503787135,
+      "inherited": 0.33678471214323985,
+      "chaf": 0.3448159446832687,
+      "se": null,
+      "chrs": 0.3437019503787135,
+      "s_n": 0.9967750720344762,
+      "above_limit": true,
+      "alpha": {
+       "s3_reason": 0.32454295245080717,
+       "s5_reason": 0.335978991056798,
+       "s7_reason": 0.3394780564923948
+      },
+      "alpha_method": "nli",
+      "fidelity": "cheap",
+      "elapsed_ms": 78.83
+     }
+    ],
+    "edges": [
+     {
+      "src": "s1_plan",
+      "dst": "s2_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s2_search",
+      "dst": "s3_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s4_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s5_reason",
+      "alpha": 0.001619805465452373,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s4_search",
+      "dst": "s5_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s6_search",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s7_reason",
+      "alpha": 0.0027240235045629026,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s6_search",
+      "dst": "s7_reason",
+      "alpha": 0.0,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s3_reason",
+      "dst": "s8_answer",
+      "alpha": 0.32454295245080717,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s5_reason",
+      "dst": "s8_answer",
+      "alpha": 0.335978991056798,
+      "alpha_method": "nli"
+     },
+     {
+      "src": "s7_reason",
+      "dst": "s8_answer",
+      "alpha": 0.3394780564923948,
+      "alpha_method": "nli"
+     }
+    ],
+    "alerts": [
+     {
+      "alert_id": "5211b560-5137-465b-a808-62996d21236d",
+      "run_id": "e4ddb0c5-4a9f-4cc7-aceb-5d9aad5cfedf",
+      "triggered_at_step": "s5_reason",
+      "s_n_value": 0.9967750720344762,
+      "root_causes": [
+       {
+        "step_id": "s5_reason",
+        "share": 0.9964366106549873
+       },
+       {
+        "step_id": "s3_reason",
+        "share": 0.00356338934501272
+       }
+      ]
+     }
+    ],
+    "control_limit": 0.7451809346162623,
+    "statistic": "peak",
+    "calibrated": true,
+    "monitors": [
+     "s3_reason",
+     "s8_answer"
+    ],
+    "analyze_ms": 2295.06
+   }
+  }
+ ]
+}

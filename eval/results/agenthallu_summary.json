@@ -1,0 +1,223 @@
+{
+  "runs": 693,
+  "hallucinated": 443,
+  "origin_is_a_claim_step": {
+    "value": 0.4402,
+    "n": 443,
+    "ci95": [
+      0.3947,
+      0.4867
+    ]
+  },
+  "auroc": {
+    "Cascade score at the final step": 0.522,
+    "Highest own risk of any step": 0.5014
+  },
+  "top1": {
+    "All": {
+      "CascadeGuard": {
+        "value": 0.1851,
+        "n": 443,
+        "ci95": [
+          0.1517,
+          0.2239
+        ]
+      },
+      "Highest own risk": {
+        "value": 0.1693,
+        "n": 443,
+        "ci95": [
+          0.1373,
+          0.207
+        ]
+      },
+      "First claim step": {
+        "value": 0.1986,
+        "n": 443,
+        "ci95": [
+          0.1642,
+          0.2383
+        ]
+      },
+      "Random claim step": {
+        "value": 0.1738,
+        "n": 443,
+        "ci95": [
+          0.1414,
+          0.2119
+        ]
+      }
+    },
+    "Tool Use": {
+      "CascadeGuard": {
+        "value": 0.068,
+        "n": 103,
+        "ci95": [
+          0.0333,
+          0.1337
+        ]
+      },
+      "Highest own risk": {
+        "value": 0.0485,
+        "n": 103,
+        "ci95": [
+          0.0209,
+          0.1086
+        ]
+      },
+      "First claim step": {
+        "value": 0.0291,
+        "n": 103,
+        "ci95": [
+          0.01,
+          0.0822
+        ]
+      },
+      "Random claim step": {
+        "value": 0.0388,
+        "n": 103,
+        "ci95": [
+          0.0152,
+          0.0956
+        ]
+      }
+    },
+    "Math": {
+      "CascadeGuard": {
+        "value": 0.2706,
+        "n": 85,
+        "ci95": [
+          0.1876,
+          0.3734
+        ]
+      },
+      "Highest own risk": {
+        "value": 0.2588,
+        "n": 85,
+        "ci95": [
+          0.1776,
+          0.3609
+        ]
+      },
+      "First claim step": {
+        "value": 0.2941,
+        "n": 85,
+        "ci95": [
+          0.2079,
+          0.3982
+        ]
+      },
+      "Random claim step": {
+        "value": 0.2588,
+        "n": 85,
+        "ci95": [
+          0.1776,
+          0.3609
+        ]
+      }
+    },
+    "Science": {
+      "CascadeGuard": {
+        "value": 0.2844,
+        "n": 109,
+        "ci95": [
+          0.2082,
+          0.3753
+        ]
+      },
+      "Highest own risk": {
+        "value": 0.2477,
+        "n": 109,
+        "ci95": [
+          0.1762,
+          0.3364
+        ]
+      },
+      "First claim step": {
+        "value": 0.3761,
+        "n": 109,
+        "ci95": [
+          0.2909,
+          0.4698
+        ]
+      },
+      "Random claim step": {
+        "value": 0.2569,
+        "n": 109,
+        "ci95": [
+          0.1841,
+          0.3462
+        ]
+      }
+    },
+    "General Assistant": {
+      "CascadeGuard": {
+        "value": 0.1026,
+        "n": 39,
+        "ci95": [
+          0.0406,
+          0.2358
+        ]
+      },
+      "Highest own risk": {
+        "value": 0.0769,
+        "n": 39,
+        "ci95": [
+          0.0265,
+          0.2032
+        ]
+      },
+      "First claim step": {
+        "value": 0.1538,
+        "n": 39,
+        "ci95": [
+          0.0725,
+          0.2973
+        ]
+      },
+      "Random claim step": {
+        "value": 0.1026,
+        "n": 39,
+        "ci95": [
+          0.0406,
+          0.2358
+        ]
+      }
+    },
+    "World Knowledge": {
+      "CascadeGuard": {
+        "value": 0.1589,
+        "n": 107,
+        "ci95": [
+          0.1016,
+          0.2398
+        ]
+      },
+      "Highest own risk": {
+        "value": 0.1682,
+        "n": 107,
+        "ci95": [
+          0.1091,
+          0.2503
+        ]
+      },
+      "First claim step": {
+        "value": 0.1215,
+        "n": 107,
+        "ci95": [
+          0.0724,
+          0.1968
+        ]
+      },
+      "Random claim step": {
+        "value": 0.1776,
+        "n": 107,
+        "ci95": [
+          0.1167,
+          0.2608
+        ]
+      }
+    }
+  },
+  "published_best_llm_top1": 0.411
+}

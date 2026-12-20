@@ -72,8 +72,15 @@ paper_text.txt
 *.tmp
 *.log
 
-# Data / outputs (keep tracked samples in repo)
-data/*.json
-!data/calibration.json
-eval/results/*.json
-!eval/results/detection_eval.json
+# Model samples are large and can be regenerated; traces, scores and summary are kept
+eval/results/*samples.jsonl
+eval/results/*charm_confidence.jsonl
+data/calibration_light.json
+
+# Downloaded datasets
+data/agenthallu/
+
+# LaTeX by-products
+paper/*.aux
+paper/*.log
+paper/*.out

@@ -1,0 +1,62 @@
+# CascadeGuard configuration WITHOUT any AI model: used by the unit tests and CI.
+# Scores measure spelling overlap only. Do not draw conclusions from them.
+
+scoring:
+  tier: "cosine" # "nli" = entailment model, sentence level | "cosine" = embeddings only
+  second_look_gate: 0.2 # ask the model again when at least this much seems unsupported
+  second_look_samples: 10 # how many times; 0 switches the second look off
+  use_attention_alpha: false # true: prefer measured attention (Eq. 6) when a step carries it
+
+models:
+  nli: "cross-encoder/nli-deberta-v3-base"
+  llm: "Qwen/Qwen2.5-1.5B-Instruct" # runs the demo agent and the second look
+  load_llm: false # false: no demo agent, no second look, about 1.5 GB less GPU memory
+
+embeddings:
+  backend: "hashing" # "semantic" | "hashing"
+  model: "BAAI/bge-small-en-v1.5"
+
+alarm:
+  statistic: "peak" # "peak" = highest cascade score | "cusum" = running total, for long runs
+  target_far: 0.05 # at most this share of clean runs may raise an alarm
+  cusum_k: 0.5 # cusum only: allowance, in standard deviations of clean-run risk
+  calibration_path: "data/calibration_light.json" # written by scripts/calibrate.py
+
+# Uncertainty check on a fixed set of steps. Off: the second look did better in our tests.
+semantic_entropy:
+  enabled: false
+  K: 10 # samples per monitored step
+  cluster_threshold: 0.5 # two-way entailment probability for "same meaning"
+
+risk_combiner:
+  lambda: 0.6 # weight of H_cascade against semantic entropy (Eq. 10)
+
+monitor_placement:
+  budget_B: 2.0 # cost units per run that may go to semantic entropy
+  cache_backend: "in_process" # "in_process" | "redis" (CASCADEGUARD_REDIS_URL)
+  step_kind_costs: # cost of monitoring one step of this kind; 1.0 = one K-sample batch
+    plan: 1.0
+    retrieve: 1.0
+    reason: 1.0
+    tool_call: 1.0
+    synthesize: 1.0
+
+blocking:
+  mode: "notify_only" # "notify_only" | "block": what POST /v1/decision may answer
+  max_risk: null # optional extra limit on a single step's risk, e.g. 0.8
+
+alerts:
+  sinks: [] # e.g. [{type: slack, url: ...}, {type: webhook, url: ...}]
+
+storage:
+  backend: "memory" # "memory" | "postgres" (DSN from CASCADEGUARD_PG_DSN)
+  dsn_env_var: "CASCADEGUARD_PG_DSN"
+
+ingestion:
+  mode: "inline" # "inline" | "redis_stream" (then run: python -m api.worker)
+  stream_name: "cascadeguard:trace_events"
+  consumer_group: "cascadeguard-workers"
+
+logging:
+  json: true
+  level: "WARNING" # INFO logs every request

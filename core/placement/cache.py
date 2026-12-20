@@ -1,11 +1,7 @@
-"""Placement cache (S* lookup) — TODO Phase 8.
+"""Where the monitor set S* of each pipeline template is kept between runs.
 
-The live request path must READ a precomputed S* (sub-millisecond) instead of
-recomputing the greedy placement per request. InProcessPlacementCache is the
-default and is dict-compatible so code (and tests) that seed
-``engine._placement_cache[template] = {...}`` keep working. RedisPlacementCache
-shares S* across processes/workers; every Redis failure degrades to the
-in-process fallback rather than failing the analysis path (fail-open).
+In this process by default, or in Redis so several servers share it. If Redis fails, the
+local copy answers: a lookup must never break scoring.
 """
 
 from __future__ import annotations
@@ -21,6 +17,7 @@ logger = logging.getLogger(__name__)
 class PlacementCache(Protocol):
     def get(self, template_id: str) -> set[str] | None: ...
     def put(self, template_id: str, s_star: set[str]) -> None: ...
+    def __contains__(self, template_id: str) -> bool: ...
 
 
 class InProcessPlacementCache:
@@ -35,13 +32,6 @@ class InProcessPlacementCache:
 
     def put(self, template_id: str, s_star: set[str]) -> None:
         self._data[template_id] = set(s_star)
-
-    # dict-style compat: engine/tests seed and read via [] and `in`
-    def __getitem__(self, template_id: str) -> set[str]:
-        return self._data[template_id]
-
-    def __setitem__(self, template_id: str, s_star: set[str]) -> None:
-        self.put(template_id, s_star)
 
     def __contains__(self, template_id: str) -> bool:
         return template_id in self._data
@@ -87,15 +77,6 @@ class RedisPlacementCache:
 
     def __contains__(self, template_id: str) -> bool:
         return self.get(template_id) is not None
-
-    def __getitem__(self, template_id: str) -> set[str]:
-        s = self.get(template_id)
-        if s is None:
-            raise KeyError(template_id)
-        return s
-
-    def __setitem__(self, template_id: str, s_star: set[str]) -> None:
-        self.put(template_id, s_star)
 
 
 def build_placement_cache(backend: str, redis_url: str | None = None) -> PlacementCache:

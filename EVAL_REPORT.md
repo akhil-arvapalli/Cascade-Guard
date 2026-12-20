@@ -1,143 +1,172 @@
-# EVAL_REPORT.md
+# Results
 
-Results of running CascadeGuard's evaluation plan (README §6, TODO Phase 14) against the paper's claims. Filled in as Phase 14 actually runs, with real numbers only. Sections not yet executed say so explicitly rather than carrying stale placeholders — a half-honest eval report is worse than an incomplete one.
+Everything here comes from `eval/results/summary.json`, written by
+`python -m eval.analyze` (the CHARM section: `charm_summary.json`, `python -m eval.charm`). The runs and scores behind it are in the same folder.
 
-**Status (2026-10-31): Phase 14 partially executed — a small-scale real-dataset eval on a HaluEval-RAG sample slice (150 records) plus the synthetic-check suite. Track A/B ablation and placement-approximation quality remain open.**
+## How it was tested
 
----
+- **Agent:** plans, searches and reasons over 2 to 4 facts with Qwen2.5-3B (4-bit), then
+  writes a final answer.
+- **Questions:** MuSiQue, which gives the right answer to every step, so the first wrong
+  step of each run is known. Four distractor passages per question instead of 18.
+- **Good runs:** every step matches its reference answer.
+- **Planted errors:** a good run in which one step's answer is swapped for a wrong one of the
+  same type. The agent carries on for real from there.
+- **The agent's own errors:** runs that went wrong without our help.
+- **Development:** 660 questions, used to design the method and set every alarm line (161
+  good runs).
+- **Test:** 360 other questions, generated after the method was fixed and used once: 118 good
+  runs, 235 planted errors (164 made the final answer wrong), 120 of the agent's own errors.
 
-## Honesty frame for this run (read before any table below)
+## Catching errors
 
-This run is a **harness + pipeline-aware-vs-single-step comparison**, NOT the paper's full claim. Three deliberate placeholder substitutions dominate the numbers:
+Alarm lines allow 5% false alarms. Square brackets: 95% interval.
 
-1. **Embedder:** `HashingEmbedder` (char-trigram bag, dependency-free — DECISIONS D-005). H(s_i) = 1 − cosine(output, retrieved context) is pure lexical overlap, not semantic faithfulness.
-2. **Entailment:** α_ij via a cosine-similarity surrogate replicated from `api/main.build_engine` — not a real NLI model (DECISIONS D-002 open).
-3. **SE = 0 everywhere:** no `generate_fn` wired, so CHRS(s_i) = λ·H_cascade(s_i) exactly (Eq. 10 with the SE term zeroed).
-
----
-
-## What the paper claims (baseline to reproduce)
-
-| Claim | Value |
-|---|---|
-| Reduction in undetected cascading failures vs. best single-step baseline | 34.7% |
-| Latency overhead | 12 ms per pipeline step |
-| Datasets | HaluEval-RAG, RAGTruth, AgentHallu |
-| Target false-alarm rate (from ARL0=500, Eq. 12) | < 0.2% per pipeline execution |
-| Monitor placement approximation guarantee | (1 − 1/e) ≈ 63% of optimal |
-
----
-
-## 1. Dataset preparation status
-
-| Dataset | Loader implemented | # traces converted | Ground-truth labels available |
-|---|---|---|---|
-| HaluEval-RAG | Yes — `eval/datasets/loaders.py::load_halu_eval_rag_sample` | 150 (committed sample slice) | Yes — `{s3: answer_is_hallucinated}` |
-| RAGTruth | No — loud stub raises with download instructions | 0 | — |
-| AgentHallu | No — loud stub raises with download instructions | 0 | — |
-
-**HaluEval-RAG provenance (loud deviation from the original plan, per AGENTS.md):** the planned upstream path `data/halu_eval_rag.json` on RUCAIBox/HaluEval returns **404 on both `master` and `main`** (verified 2026-10-31 via the GitHub contents API — `data/` now ships only dialogue/general/qa/summarization_data.json). The official **`data/qa_data.json`** is the same 10,000-record HotpotQA-based QA/RAG split with the identical record schema (`knowledge`, `question`, `right_answer`, `hallucinated_answer`), and the sample was cut from it. Nothing was hand-curated or faked; the deviation is stamped in the sample header (`provenance_note`) and in `eval/datasets/make_halu_sample.py`.
-
-- Committed file: `eval/datasets/data/halu_eval_rag_sample.json` (107 KB), header records source, URL, license (CC BY-NC-SA per the upstream repo), sampling date, and per-record `sampled_answer`.
-- Sampling: stratified 75 faithful (trace answer = `right_answer`) / 75 hallucinated (trace answer = `hallucinated_answer`), disjoint records, seeded shuffle (seed 20261031), reproducible via `eval/datasets/make_halu_sample.py`.
-- Trace conversion (per record): s1 retrieve (output + doc = knowledge) → s2 reason (output = question) → s3 synthesize (output = answer, doc = knowledge); label on s3. `pipeline_template_id = "halu_eval_rag_sample"`.
-- Label-quality quirk: every upstream record carries BOTH answer fields, so stratification is by which field the trace uses — verified by key presence on all 10,000 records before sampling.
-- Note: raw upstream text contains mojibake artifacts (e.g. `1844û1846`); kept verbatim — the eval must see the data as distributed.
-
----
-
-## 2. Baselines implemented
-
-| Baseline | Status | Source |
-|---|---|---|
-| Single-step H detector (Theorem 1's comparison point) | Implemented — `eval/baselines/single_step.py::single_step_h_baseline` (Eq. 4 alone, no propagation; threshold tuned on the tuning split) | in-repo reimplementation (no published package exposes this exact per-step Eq. 4 detector) |
-| RAGAS | Not run — loud import-guard stub remains (`ragas` not installed); no numbers produced | OSS wrap planned, never silently reimplemented |
-| SelfCheckGPT | Not run — loud stub remains (no maintained pip package) | OSS wrap planned |
-| RAGTruth / FActScore / ARES | Not reimplemented — cited from published numbers | paper references [4],[6],[7] |
-
----
-
-## 3. λ tuning (TODO Phase 14, decision → DECISIONS.md D-001)
-
-- **Search method:** grid sweep, λ ∈ {0.0, 0.1, …, 1.0} (11 points), engine `risk_combiner.lambda` set per point.
-- **Alert rule (fixed across λ, honest):** a trace alerts iff max CHRS over its steps > κ = μ0 + δ/2 (mirrors `CusumDetector`'s Eq. 11 κ, strict `>`). κ = 0.025975 from `data/calibration.json` (μ0=0.010975, σ=0.058770, δ=0.03; calibrated on synthetic-clean CHRS, not this dataset). Because CHRS = λ·H_cascade (SE=0), a fixed κ acts as a per-λ shifted threshold — the effective cutoff in H_cascade units is κ/λ. Documented, not hidden.
-- **Validation split:** deterministic stratified 70/30 (seed 20261031): tuning 106 (53 pos / 53 neg), held-out 44 (22 pos / 22 neg).
-- **Optimization target:** F1 on detection (trace label = hallucinated answer).
-- **Winning λ: 0.2 — PROVISIONAL, and effectively NOT IDENTIFIABLE on this slice:** λ ∈ [0.2, 1.0] all sit on an identical F1 plateau (0.6667); the tie-break rule (best F1 → recall → precision → lowest λ) picks 0.2. Do **not** read this as "0.2 is better than 0.6"; on a non-degenerate rerun the plateau should break. `configs/default.yaml` is unchanged (placeholder λ=0.6 stands until a real-model sweep).
-- **Full sweep results** (tuning split, n=106):
-
-| λ | precision | recall (detection) | F1 | false-alarm rate | mean analyze latency (ms) |
+| Method | Planted: AUROC | Planted: caught | False alarms | Own errors: AUROC | Own errors: caught |
 |---|---|---|---|---|---|
-| 0.0 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 2.76 |
-| 0.1 | 0.4904 | 0.9623 | 0.6497 | 1.0000 | 2.71 |
-| **0.2** | **0.5000** | **1.0000** | **0.6667** | **1.0000** | **2.80** |
-| 0.3–1.0 | 0.5000 | 1.0000 | 0.6667 | 1.0000 | 2.69–2.90 |
+| Final answer against all documents | 0.695 | 23% [18, 28] | 6% | 0.622 | 7% |
+| Final answer, asked again | 0.622 | 11% [8, 16] | 6% | 0.730 | 20% |
+| Every step, similarity to documents | 0.758 | 29% [24, 35] | 5% | 0.643 | 14% |
+| Every step, entailment by documents | 0.910 | 37% [31, 43] | 3% | 0.730 | 7% |
+| Every step, asked again | **0.992** | **95%** [92, 97] | 3% | 0.774 | 20% |
+| **CascadeGuard** | 0.984 | 93% [89, 95] | 7% [3, 13] | **0.783** | **33%** [26, 42] |
 
-Raw sweep + per-threshold baseline curve: `eval/results/detection_eval.json`.
+- 216 of 218 alarms on planted errors came at the faulty step itself.
+- Asking again at every step does slightly better on planted errors. It costs a second look
+  at 100% of the steps; CascadeGuard needs it at 21% of the steps of good runs and 45% in
+  runs that go wrong. Planted errors also favour asking again, because they sit in steps the
+  model had answered correctly.
+- On the agent's own errors CascadeGuard catches more (33% against 20%), but the two rank runs
+  about equally well (AUROC 0.783 and 0.774). Part of the lead comes from its higher
+  false-alarm rate, 7% against 3%.
 
-**Why the sweep is flat and why FAR = 1.0:** see §8 — the per-step H signal on this slice is inverted under the flag-if-H>threshold semantics, so the F1-optimal operating point degenerates to "alert on every trace" (F1 0.6667 = flag-all on a balanced split). Only λ=0.1 (effective cutoff κ/0.1 = 0.26) and λ=0.0 (never alerts) break from the plateau.
+## Which parts matter
 
----
+| Change | Planted caught | Own errors caught |
+|---|---|---|
+| Full method | 93% | 33% |
+| No second look | 47% | 18% |
+| No inherited risk | 93% | 32% |
+| CUSUM instead of highest risk | 93% | 38% |
+| Reliance from attention instead of entailment | 93% | 32% |
+| Noisy-OR instead of adding risk | 93% | 32% |
+| Semantic entropy on planned steps instead of second look | 42% | 28% |
 
-## 4. Headline results — CascadeGuard vs. single-step baseline (held-out, n=44)
+**The second look is what makes the alarm work.** Inherited risk does not change the alarm
+when every step is watched, because the faulty step is seen directly. It matters when only
+the last step can be judged:
 
-The only baseline actually run is the single-step H detector (Eq. 4 alone, no propagation — exactly the detector Theorem 1 contrasts against). RAGAS/SelfCheckGPT were not run (see §2). **Per-dataset breakdown beyond HaluEval-RAG is not possible yet** — the other two datasets are not loaded.
+| Judging only the last step | AUROC | Caught |
+|---|---|---|
+| Its own risk | 0.620 | 23% |
+| With inherited risk | **0.878** | **62%** |
 
-| Metric | Single-step H baseline | CascadeGuard (λ=0.2) | Paper's claim |
-|---|---|---|---|
-| Cascading failure detection rate (recall) | 1.0000 | 1.0000 | — |
-| Reduction vs. best single-step baseline | — | **0.0%** (paper: 34.7%) | 34.7% |
-| False alarm rate (empirical) | 1.0000 | 1.0000 | <0.2% (target) |
-| Precision | 0.5000 | 0.5000 | — |
-| F1 | 0.6667 | 0.6667 | — |
-| Decision threshold | 0.00 (tuned on tuning split) | κ = 0.0260 (fixed, calibrated) | — |
-| Latency per trace, mean / p95 (ms) | 1.64 / 2.55 | 2.69 / 4.01 | 12 ms/step budget |
+## Naming the step where it started
 
-Confusion matrices are identical (TP=22, FP=22, TN=0, FN=0): both detectors sit at the degenerate all-alert point, so **this table shows the harness works and the machinery runs — it does not show a pipeline-aware advantage.** Two structural reasons, both honest:
+| | Planted | The agent's own |
+|---|---|---|
+| CascadeGuard | **98%** [95, 99] | 30% [23, 39] |
+| Without second look | 87% | 41% |
+| Highest risk against documents only | 88% | **45%** [36, 54] |
+| Random step | 28% | 23% |
 
-1. **The trace shape has zero upstream risk by construction.** s1's output equals its only retrieved document (H(s1)=0) and s2 carries no retrieved context (H undefined → 0 in the cascade), so H_cascade(s3) = H(s3) + α·H_cascade(s2) = H(s3). Cascade propagation has nothing to amplify on this slice; the two detectors differ only in thresholding granularity.
-2. **The raw H signal is inverted under the flag-if-H>threshold semantics** (see §8) — a lexical-embedder artifact, not a property of the framework.
+**On the agent's own errors this does not work well,** and a simpler rule is better. Why:
 
-**Latency:** ~0.9 ms/step (2.69 ms per 3-step trace, wall-clock around `analyze_run`, placement + CUSUM pool included) — inside the 12 ms/step claim, but the hashing embedder is orders of magnitude cheaper than any real embedding/NLI backend, so this says nothing about production latency.
+- In 42% of these runs the wrong statement *is* supported by a passage the step read, often
+  about something with a similar name. Nothing looks wrong.
+- In 55% of the others, the model repeats its mistake when asked again, so the second look
+  clears it.
+- Some "wrong" steps are only worded differently from the reference answer.
 
----
+## False alarms
 
-## 5. Theorem 1 empirical validation (CHAF ≤ depth+1)
+The promise is: at most the chosen share of good runs raises an alarm. Measured over 500
+random splits of all good runs:
 
-- Ran on: **all 150 real HaluEval-RAG traces** at the chosen λ (0.2), plus the standing 50-graph synthetic sweep (`eval/run_eval.py`, still passing).
-- Violations found: **0 / 0** (the engine's runtime `assert_theorem_1` would abort the run otherwise).
-- Max CHAF/(depth+1) ratio observed: **1.0000** (attained at s1, where CHAF=1.0 against bound depth+1=1).
-- Raw: `eval/results/detection_eval.json → chaf_check`.
+| Allowed | 5% | 10% | 15% | 20% | 30% |
+|---|---|---|---|---|---|
+| Measured | 4.8% | 10.1% | 15.2% | 20.0% | 29.6% |
 
----
+## Other checks
 
-## 6. Track A vs Track B ablation (α_ij estimation)
+- **Shared questions.** MuSiQue reuses sub-questions, and 277 of the 360 test questions share
+  one with a development question. On the 83 that share none, results are the same: 94% of
+  planted errors caught, 3% false alarms, right step named in 98%.
+- **Theorem 1** held at all 3,584 steps.
+- **Attention or entailment for α:** they rank the 1,527 edges similarly (Spearman 0.64).
+- **Time per step** on an RTX 2050 laptop: 0.11 s for the entailment check (median), plus 3.7 s
+  when a second look is needed (18 s at the 95th percentile).
 
-Not run in this phase: Track A needs a white-box model's attention matrices, which are not wired, so only the Track B nli_proxy surrogate executed and there is nothing to correlate it against. Remains open → DECISIONS.md D-002.
+## Comparison with CHARM
 
----
+[CHARM](https://arxiv.org/abs/2606.04435) is the closest published system: it also watches every
+step of an agent that searches and reasons. We rebuilt its detector from the paper and its public
+code and ran it on the same runs, with the same rule for the alarm line.
 
-## 7. Monitor placement approximation quality
+| | Planted caught | False alarms | Own errors caught | Right step, planted | Right step, own errors |
+|---|---|---|---|---|---|
+| **CascadeGuard** | **93%** [89, 95] | 7% | **33%** [26, 42] | **98%** | 30% [23, 39] |
+| CHARM, best of twelve readings | 61% [55, 67] | 6% | 13% [8, 21] | 63% | 35% [27, 44] |
+| CHARM, as its paper describes it | 36% [30, 42] | 6% | 16% [10, 23] | 43% | **39%** [31, 48] |
 
-Not run in this phase beyond the existing unit-level greedy-vs-brute-force test on synthetic DAGs (in the pytest suite). The eval harness exercised placement only incidentally (every trace shares one template, so S* is computed once per engine). Remains open.
+- **On planted errors CascadeGuard is clearly better:** 31 points [24, 38] ahead of CHARM's best
+  reading.
+- **On naming the step of the agent's own errors it is not.** CHARM is a little higher there; the
+  intervals overlap.
+- **CHARM's own threshold (0.55) does not carry over.** With it, the best reading catches 82% but
+  stops 15% of good runs, and the version as described stops 72% of them.
 
----
+**How we kept it fair.** The rules were written down first ([DECISIONS.md](DECISIONS.md), D-19).
+Our agent searches several times, but CHARM compares everything with the first search, so we tried
+twelve readings on the development runs and gave it the best one, which even uses our stronger
+entailment model. Our arithmetic matches CHARM's own classes.
 
-## 8. Honest gap analysis
+**What to know before quoting these numbers.**
 
-| Metric | Paper | Reproduced | Gap | Likely cause |
-|---|---|---|---|---|
-| Detection improvement vs single-step baseline | 34.7% | 0.0% (undetected-rate reduction) | −34.7 pp | Degenerate all-alert operating point (see below); zero-upstream-risk trace shape; no real NLI/SE models |
-| Latency overhead | 12 ms/step | ~0.9 ms/step | better than claimed — but not comparable | HashingEmbedder ≈ free vs the paper's real embedding/NLI backends |
+- CHARM's published code does not run as it is: files are missing, and it reads the "neutral"
+  label of its entailment model as "entailment". We corrected the label. Uncorrected, it catches 23%.
+- A planted answer was never written by the model, so its probability is tiny. This helps CHARM
+  raise the alarm (without its confidence signal it catches 37%), but makes the signal peak one step
+  late. We leave confidence out when it names a step, which raises it from 30% to 63%. This was
+  changed after seeing the first result, in CHARM's favour.
+- CHARM's paper reports 86% caught on MuSiQue with GPT-4o. That used another agent, another way of
+  planting errors and thresholds tuned on the same data, so our numbers do not contradict it.
+- Only detection was compared, not its four ways of repairing a run.
 
-**The finding that matters most: the raw signal is inverted on this slice.** Per-step H on the synthesize step (all 150 traces): mean H = **0.4603 ± 0.1217 on hallucinated answers vs 0.7179 ± 0.1623 on right answers** (gap **−0.2576**). Under Eq. 4's semantics (high H = unfaithful = hallucinated) the detector should score hallucinated answers HIGHER — it scores them LOWER. Mechanism: gold answers are short entity strings (mean 13 chars, e.g. "Athletic Bilbao") whose trigrams are a tiny fraction of a ~200–1500-char knowledge passage, so bag-of-trigrams cosine is length-dominated and low; hallucinated answers are sentence-form (mean 66 chars) heavily copied from the same knowledge passage, so their overlap is high. H here mostly measures **answer length + verbatim reuse**, not faithfulness. Consequences: the F1-optimal threshold flags everything (F1 0.6667 = flag-all), and a tuned-threshold baseline cannot beat that either.
+## Outside test: AgentHallu
 
-This is a **placeholder-embedder artifact, not evidence against the framework** — D-005 already forbids trusting H numbers from the hashing backend. It does mean this run's detection metrics are uninterpretable as model quality.
+693 logged runs of seven other agent systems, 443 of them with a hallucination whose first step
+was marked by people. CascadeGuard was applied unchanged.
 
-**What would change with V2-1 real models (bge/e5-class embedder, real NLI for α, SE wired):** (1) cosine faithfulness stops being length-dominated — semantic similarity of a short correct entity to its supporting passage is genuinely high; (2) α_ij becomes a real entailment probability instead of lexical cosine; (3) SE gives CHRS a second, decorrelated signal so λ actually trades two meaningful terms — making the sweep identifiable instead of a plateau; (4) richer trace shapes (real retrieve→reason→synthesize transcripts with non-zero upstream H) would let H_cascade's propagation term matter at all; (5) latency must be re-measured — the 12 ms/step budget has only been tested against a near-free embedder.
+| | Right step named |
+|---|---|
+| CascadeGuard | 18.5% [15, 22] |
+| Random text step | 17.4% [14, 21] |
+| Best language model in the benchmark's own study | 41.1% |
 
----
+**It does not work there.** It is no better than guessing, and its score does not tell
+hallucinated runs from correct ones (AUROC 0.52). What is different:
 
-## 9. Summary
+- 56% of the marked steps contain no statement, only a tool call. We cannot score those.
+- Much of the text is maths, code or planning, which an entailment model cannot judge.
+- The original models are not available, so there is no second look.
+- The logs do not say which steps read which.
 
-The Phase 14 harness is real end-to-end: a committed, provenance-stamped 150-record HaluEval-RAG slice (cut from the official upstream `qa_data.json` after `halu_eval_rag.json` 404'd — documented, not silently substituted), a real loader into labeled `PipelineGraph` traces, a λ grid sweep with a fixed calibrated-κ alert rule, a tuned single-step head-to-head, the Theorem 1 CHAF check on real data (150 traces, 0 violations, max ratio 1.0), and per-trace latency (~2.7 ms/trace ≈ 0.9 ms/step). On the substance: with the placeholder hashing embedder the per-step H signal is inverted (length/verbatim confound), both detectors degenerate to flag-everything (F1 0.6667, FAR 1.0, 0% improvement over the single-step baseline vs the paper's 34.7%), and λ is not identifiable on the plateau — so the most defensible one-sentence summary is: **"the pipeline runs on real data with the Theorem 1 invariant intact and honest instrumentation in place, but no detection-quality claim is supported until a semantic embedder and real entailment/SE models are wired (V2-1)."** The winning λ = 0.2 is logged in DECISIONS.md D-001 as provisional, sample-scale, and effectively a tie across λ ∈ [0.2, 1.0].
+So CascadeGuard is for agents whose steps state facts from documents, and it has to run next
+to the agent.
+
+## Limits
+
+- One small language model, one family of questions, runs of at most five steps that state
+  facts.
+- A document that is itself wrong cannot be noticed.
+- The false-alarm promise holds only while new runs resemble the calibration runs.
+- CHARM was adapted to our agent by us, not by its author. VeriTrail, the other close system, was
+  not run.
+
+## What happened to the old claims
+
+The first draft of the paper claimed a 34.7% reduction in missed failures on three datasets
+at 12 ms per step. That was never measured and has been removed. An early version of the
+method, with CUSUM and without the second look, caught 46% of planted errors on what is now
+the development set. We then changed the method and tested it on new questions, as above.

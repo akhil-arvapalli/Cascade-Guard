@@ -1,64 +1,48 @@
--- CascadeGuard trace store schema.
--- Faithful transcription of README §5; applied automatically via docker-compose initdb.
-
-CREATE EXTENSION IF NOT EXISTS vector;
+-- CascadeGuard trace store. Applied by docker-compose on first start, or by
+-- storage/apply_schema.py on an existing database.
 
 CREATE TABLE IF NOT EXISTS pipeline_runs (
     run_id UUID PRIMARY KEY,
     pipeline_template_id TEXT NOT NULL,
     started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     completed_at TIMESTAMPTZ,
-    status TEXT CHECK (status IN ('running','completed','failed','alerted'))
+    status TEXT NOT NULL CHECK (status IN ('running', 'completed', 'alerted'))
 );
 
+-- Step ids are only unique within a run ("s3_reason" appears in every run).
 CREATE TABLE IF NOT EXISTS steps (
-    step_id TEXT PRIMARY KEY,
-    run_id UUID REFERENCES pipeline_runs(run_id),
+    run_id UUID NOT NULL REFERENCES pipeline_runs (run_id) ON DELETE CASCADE,
+    step_id TEXT NOT NULL,
     kind TEXT NOT NULL,
-    output TEXT,
-    output_embedding VECTOR(768),
-    retrieved_doc_ids TEXT[],
+    output TEXT NOT NULL,
+    retrieved_doc_ids TEXT[] NOT NULL,
     tool_call JSONB,
-    h_score FLOAT,
-    h_cascade FLOAT,
-    chaf FLOAT,
-    chrs FLOAT,
-    semantic_entropy FLOAT,
-    monitored_fidelity TEXT CHECK (monitored_fidelity IN ('cheap','full')),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    h_score DOUBLE PRECISION, -- NULL for plans and searches
+    h_cascade DOUBLE PRECISION,
+    chaf DOUBLE PRECISION,
+    semantic_entropy DOUBLE PRECISION,
+    chrs DOUBLE PRECISION,
+    monitored_fidelity TEXT CHECK (monitored_fidelity IN ('cheap', 'full')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (run_id, step_id)
 );
 
 CREATE TABLE IF NOT EXISTS step_edges (
-    run_id UUID REFERENCES pipeline_runs(run_id),
-    from_step TEXT REFERENCES steps(step_id),
-    to_step TEXT REFERENCES steps(step_id),
-    alpha FLOAT,
-    alpha_method TEXT CHECK (alpha_method IN ('attention','nli_proxy','counterfactual')),
-    PRIMARY KEY (from_step, to_step)
-);
-
-CREATE TABLE IF NOT EXISTS cusum_states (
-    run_id UUID PRIMARY KEY REFERENCES pipeline_runs(run_id),
-    s_n FLOAT NOT NULL,
-    kappa FLOAT NOT NULL,
-    h_control_limit FLOAT NOT NULL,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    run_id UUID NOT NULL,
+    from_step TEXT NOT NULL,
+    to_step TEXT NOT NULL,
+    alpha DOUBLE PRECISION NOT NULL,
+    alpha_method TEXT NOT NULL CHECK (alpha_method IN ('nli', 'cosine', 'attention')),
+    PRIMARY KEY (run_id, from_step, to_step),
+    FOREIGN KEY (run_id, from_step) REFERENCES steps (run_id, step_id) ON DELETE CASCADE,
+    FOREIGN KEY (run_id, to_step) REFERENCES steps (run_id, step_id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS alerts (
     alert_id UUID PRIMARY KEY,
-    run_id UUID REFERENCES pipeline_runs(run_id),
-    triggered_at_step TEXT REFERENCES steps(step_id),
-    s_n_value FLOAT,
+    run_id UUID NOT NULL REFERENCES pipeline_runs (run_id) ON DELETE CASCADE,
+    triggered_at_step TEXT NOT NULL,
+    s_n_value DOUBLE PRECISION NOT NULL,
     root_cause_step TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
--- Single-row CUSUM calibration store (V2-3): `id` is a constant TRUE so the
--- table can never hold more than one calibration (CHECK enforces it).
-CREATE TABLE IF NOT EXISTS calibration (
-    id BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (id),
-    mu0 DOUBLE PRECISION NOT NULL,
-    sigma DOUBLE PRECISION NOT NULL,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );

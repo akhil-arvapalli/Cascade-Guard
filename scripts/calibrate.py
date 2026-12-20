@@ -1,60 +1,42 @@
-"""One-command CUSUM calibration: clean traces → μ0/σ → data/calibration.json.
+"""Set the alarm line from runs known to be clean, and save it.
 
-Usage: python scripts/calibrate.py [--config configs/default.yaml] [--dags 10]
+    python -m scripts.calibrate                # from the benchmark's clean runs
+    python -m scripts.calibrate --far 0.05     # allow at most 5% of clean runs to alarm
 
-Builds the SAME engine as the API (api.main.build_engine) so the harvested
-CHRS distribution matches deployment, calibrates, persists via
-CalibrationStore, and prints a summary. Run once before first serve;
-build_engine reloads the persisted values on every boot.
+Writes the file named in the config (data/calibration.json); the server reads it at
+start-up. For your own pipeline, POST the ids of clean runs to /v1/calibration instead:
+risk looks different in every pipeline, so the line should come from the same kind of run.
 """
 
 from __future__ import annotations
 
 import argparse
-import sys
 from pathlib import Path
 
-_REPO_ROOT = Path(__file__).resolve().parent.parent
-if str(_REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(_REPO_ROOT))
-
-from api.main import build_engine, load_config  # noqa: E402
-from core.calibration import calibrate_from_clean_traces  # noqa: E402
-from core.detection.cusum import CusumParams  # noqa: E402
-from storage.calibration_store import DEFAULT_PATH, CalibrationStore  # noqa: E402
+from api.main import calibration_store, load_config
+from core.detection.detector import calibrate
+from eval.analyze import Replay, load_rows
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Calibrate CUSUM μ0/σ from clean traces.")
-    parser.add_argument("--config", default="configs/default.yaml")
-    parser.add_argument("--dags", type=int, default=10, help="clean random DAGs to harvest")
-    parser.add_argument(
-        "--store-path",
-        default=None,
-        help=f"override calibration JSON path (default: {DEFAULT_PATH})",
-    )
+    parser = argparse.ArgumentParser(description="Calibrate the alarm line.")
+    parser.add_argument("--scores", type=Path, default=Path("eval/results/dev_scores.jsonl"))
+    parser.add_argument("--far", type=float, help="default: alarm.target_far in the config")
     args = parser.parse_args()
-
-    config = load_config(args.config)
-    engine = build_engine(config)
-    mu0, sigma, n = calibrate_from_clean_traces(engine, n_dags=args.dags)
-
-    params: CusumParams = engine.cusum_params
-    store = CalibrationStore(
-        args.store_path or config.get("cusum", {}).get("calibration_store_path", DEFAULT_PATH)
+    config = load_config()
+    alarm = config["alarm"]
+    tier = config["scoring"]["tier"]
+    look = bool(config["models"]["load_llm"]) and config["scoring"]["second_look_samples"] > 0
+    rows = [r for r in load_rows(args.scores) if r["clean"]]
+    runs = [Replay(r, tier=tier, second_look=look).series for r in rows]
+    cal = calibrate(
+        runs, args.far or alarm["target_far"], alarm["statistic"], float(alarm["cusum_k"])
     )
-    store.save(
-        mu0,
-        sigma,
-        extra={"n_samples": n, "delta": params.delta, "arl0_target": params.arl0_target},
-    )
-
-    abs_delta = params.delta / (2.0 * sigma)
-    print(f"calibrated μ0={mu0:.6f} σ={sigma:.6f} from {n} clean CHRS samples")
-    print(f"κ={params.mu0 + params.delta / 2:.6f}  |Δ|=δ/(2σ)={abs_delta:.3f}")
-    if abs_delta > 0.5:
-        print("WARNING: |Δ| > 0.5 — Eq. 12 regime degraded; consider lowering cusum.delta.")
-    print(f"persisted → {store.path}")
+    store = calibration_store(config)
+    if store is None:
+        parser.error("the config has no alarm.calibration_path")
+    store.save(cal)
+    print(f"{len(runs)} clean runs, alarm line {cal.h:.3f}, saved to {store.path}")
     return 0
 
 

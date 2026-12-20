@@ -1,45 +1,42 @@
-"""Semantic Entropy Module — Eq. 9 (Farquhar et al., as cited by the paper).
+"""Semantic entropy — Eq. 9 (Farquhar et al., Nature 2024).
 
-AGENTS.md §2.4: SE costs K extra LLM calls and runs ONLY on steps selected by
-the Monitor Placement Optimizer's S*. The guard below is enforced at the call
-site, not just documented (TODO Phase 5).
-Clustering is bidirectional NLI entailment — NOT naive embedding k-means — to
-stay faithful to the semantic-equivalence-class definition.
+Ask the model the same question K times, group answers that mean the same thing, and
+measure how spread out the groups are. It costs K extra LLM calls, so it only runs on
+steps in the monitor set S*; the guard below enforces that.
+
+Answers are grouped by two-way entailment, not by embedding distance.
 """
 
 from __future__ import annotations
 
 import math
+from collections import Counter
 from collections.abc import Callable
 
-EntailmentFn = Callable[[str, str], float]  # (premise, hypothesis) -> P(entailment)
+from core.scoring.grounding import EntailmentFn, entail_many
+from core.scoring.second_look import sample_many
 
 
 class UnmonitoredStepError(PermissionError):
-    """SE was requested for a step outside S* — budget-constrained placement violated."""
+    """Semantic entropy was requested for a step outside S*."""
 
 
 def cluster_by_meaning(
-    samples: list[str],
-    entail_fn: EntailmentFn,
-    threshold: float = 0.85,
+    samples: list[str], entail_fn: EntailmentFn, threshold: float = 0.5
 ) -> list[list[int]]:
-    """Group sample indices into semantic-equivalence classes.
-
-    a, b cluster together iff entail(a→b) >= threshold AND entail(b→a) >=
-    threshold (bidirectional entailment). Greedy single-pass union into the
-    first accepting cluster; K is small (≤ ~10) so O(K²) pairwise calls are fine.
-    """
+    """Group sample indices; a joins b's group iff each entails the other."""
     clusters: list[list[int]] = []
     for idx, sample in enumerate(samples):
-        placed = False
         for cluster in clusters:
             rep = samples[cluster[0]]
-            if entail_fn(rep, sample) >= threshold and entail_fn(sample, rep) >= threshold:
+            if rep == sample:
                 cluster.append(idx)
-                placed = True
                 break
-        if not placed:
+            forward, backward = entail_many(entail_fn, [(rep, sample), (sample, rep)])
+            if forward >= threshold and backward >= threshold:
+                cluster.append(idx)
+                break
+        else:
             clusters.append([idx])
     return clusters
 
@@ -51,20 +48,18 @@ def semantic_entropy(
     entail_fn: EntailmentFn,
     selected_steps: set[str],
     K: int = 10,
-    cluster_threshold: float = 0.85,
+    cluster_threshold: float = 0.5,
 ) -> float:
-    """Eq. 9: SE(s_i) = −Σ p(C)·log p(C) over K-sample semantic clusters.
+    """SE(s_i) / log K, in [0, 1]: 0 = every sample agrees, 1 = all differ.
 
-    Raises UnmonitoredStepError unless `step_id` ∈ `selected_steps` (the S* from
-    greedy_monitor_placement). This makes it impossible to "accidentally" run
-    SE everywhere — that would defeat the paper's §II.H budget design.
+    `prompt` is the step's INPUT, so the samples show what else the model might have said.
+    Normalising by log K puts SE on the same scale as H.
     """
     if step_id not in selected_steps:
-        raise UnmonitoredStepError(
-            f"step {step_id!r} is not in the monitor-placement selection S*; "
-            "semantic entropy must not run unconditionally (AGENTS.md §2.4)"
-        )
-    samples = [generate_fn(prompt) for _ in range(K)]
-    clusters = cluster_by_meaning(samples, entail_fn, cluster_threshold)
-    probs = [len(c) / K for c in clusters]
-    return -sum(p * math.log(p) for p in probs if p > 0)
+        raise UnmonitoredStepError(f"step {step_id!r} is not in the monitor set S*")
+    if K < 2:
+        raise ValueError("semantic entropy needs K >= 2 samples")
+    samples = sample_many(generate_fn, prompt, K)
+    sizes = Counter(len(c) for c in cluster_by_meaning(samples, entail_fn, cluster_threshold))
+    entropy = -sum(n * (s / K) * math.log(s / K) for s, n in sizes.items())
+    return min(1.0, max(0.0, entropy / math.log(K)))

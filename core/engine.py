@@ -1,9 +1,18 @@
-"""CascadeGuard Engine — orchestrates one full pipeline-run analysis.
+"""CascadeGuard engine.
 
-Order of operations mirrors the paper's dependency chain:
-H (Eq.3-4) → α_ij (Eq.6/surrogates) → H_cascade (Eq.5, single topo pass) →
-CHAF (Eq.7, Thm.1 check) → placement S* (§II.H) → SE only on S* (Eq.9) →
-CHRS (Eq.10) → CUSUM (Eq.11-12) → localization (README §5).
+`RunSession.add_step` scores one step the moment it finishes, which is what makes the
+detector real-time. `CascadeGuardEngine.analyze_run` replays a finished trace through the
+same code, so live and offline scores are identical.
+
+Per step, in order:
+  1. ground       how unsupported is it, and how much did it rely on each input (α)?
+  2. second look  if it seems unsupported, ask the model again     -> own risk H
+  3. cascade      own risk plus inherited risk                     -> H_cascade (Eq. 5)
+  4. detect       is the run's risk above the alarm line?
+  5. localize     on the alarm, name the step it started at
+
+Semantic entropy on a fixed set of steps (Eq. 9, 10 and 13) is built in but off by
+default: in the experiments the second look caught twice as many planted errors.
 """
 
 from __future__ import annotations
@@ -14,28 +23,19 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-import numpy as np
-
-from core.detection.cusum import CusumDetectorPool, CusumParams
+from core.detection.detector import UNCALIBRATED, Calibration, RunDetector, calibrate
 from core.embeddings import EmbeddingFn
-from core.graph.pipeline_graph import PipelineGraph, Step
+from core.graph.pipeline_graph import CLAIM_KINDS, PipelineGraph, Step
 from core.localization.root_cause import RootCause, localize_root_cause
 from core.placement.cache import build_placement_cache
-from core.scoring.cascade_score import (
-    assert_theorem_1,
-    compute_chaf,
-    compute_h_cascade,
-)
-from core.scoring.faithfulness import hallucination_score
-from core.scoring.propagation import (
-    AlphaResult,
-    CounterfactualEstimator,
-    NliProxyEstimator,
-    PropagationDependencyError,
-    propagation_coefficient_attention,
-)
+from core.placement.greedy_optimizer import optimize_placement
+from core.placement.risk_model import CapturedRisk, History, structural_prior
+from core.scoring.grounding import EntailmentFn, Grounding, ground_cosine, ground_nli
 from core.scoring.risk_combiner import chrs as chrs_fn
+from core.scoring.second_look import GATE, disagreement, sample_many
 from core.scoring.semantic_entropy import semantic_entropy
+
+TIERS = ("cosine", "nli")
 
 
 @dataclass
@@ -48,328 +48,281 @@ class Alert:
 
 
 @dataclass
+class StepScore:
+    """Everything CascadeGuard knows about one step."""
+
+    step_id: str
+    depth: int
+    H: float | None  # own risk; None when there is nothing to check against
+    unsupported: float | None  # before the second look
+    disagreement: float | None  # None when no second look was needed or possible
+    h_cascade: float  # own + inherited
+    max_h: float  # worst own risk upstream, including this step
+    chaf: float  # h_cascade / max_h, at most depth + 1
+    alpha: dict[str, float]  # predecessor -> reliance
+    alpha_method: str  # 'nli' | 'cosine' | 'attention'
+    chrs: float  # what the alarm watches: h_cascade, mixed with entropy if that is on
+    s_n: float
+    above_limit: bool
+    is_claim: bool = True
+    se: float | None = None
+    elapsed_ms: float = 0.0
+
+    @property
+    def own(self) -> float:
+        return self.H or 0.0
+
+    @property
+    def inherited(self) -> float:
+        return max(0.0, self.h_cascade - self.own)
+
+    @property
+    def fidelity(self) -> str:
+        """'full' when extra model calls were spent on this step."""
+        return "full" if self.se is not None or self.disagreement is not None else "cheap"
+
+
+@dataclass
 class AnalysisResult:
     run_id: str
-    H: dict[str, float | None]
-    h_cascade: dict[str, float]
-    chaf: dict[str, float]
-    chrs: dict[str, float]
-    alpha_edges: dict[tuple[str, str], AlphaResult]
-    monitored_fidelity: dict[str, str]  # step -> 'cheap' | 'full'
-    semantic_entropy_values: dict[str, float]
-    alerts: list[Alert]
+    steps: dict[str, StepScore]  # in execution order
+    alerts: list[Alert]  # at most one per run
     elapsed_ms: float
 
     @property
     def alerted(self) -> bool:
         return bool(self.alerts)
 
+    @property
+    def max_chrs(self) -> float:
+        return max((s.chrs for s in self.steps.values()), default=0.0)
 
-class CascadeGuardEngine:
-    """Stateless-per-call analyzer; CUSUM state lives in a per-run pool."""
+    @property
+    def H(self) -> dict[str, float]:
+        return {n: s.own for n, s in self.steps.items()}
 
-    def __init__(
-        self,
-        config: dict,
-        embedder: EmbeddingFn,
-        generate_fn: Callable[[str], str] | None = None,  # LLM sampling hook for SE
-        entail_fn: Callable[[str, str], float] | None = None,  # NLI hook (Track B + SE)
-        counterfactual_stack: CounterfactualEstimator | None = None,
-    ) -> None:
-        self.config = config
-        self.embedder = embedder
-        self.generate_fn = generate_fn
-        self.entail_fn = entail_fn
-        self.counterfactual_stack = counterfactual_stack
-        self.detector_pool = CusumDetectorPool()
-        cache_backend = config.get("monitor_placement", {}).get("cache_backend", "in_process")
-        self._placement_cache = build_placement_cache(cache_backend)
-        self._measured_costs: dict[str, float] | None = None
+    @property
+    def alpha(self) -> dict[tuple[str, str], float]:
+        return {(p, n): a for n, s in self.steps.items() for p, a in s.alpha.items()}
 
-        prop_cfg = config.get("propagation_estimator", {})
-        self.alpha_track: str = prop_cfg.get("track", "nli_proxy")
-        self.expensive_mode: bool = bool(prop_cfg.get("expensive_mode", False))
-        se_cfg = config.get("semantic_entropy", {})
-        self.se_k: int = int(se_cfg.get("K", 10))
-        self.se_threshold: float = float(se_cfg.get("cluster_threshold", 0.85))
-        rc_cfg = config.get("risk_combiner", {})
-        self.lambda_: float = float(rc_cfg.get("lambda", 0.6))  # PLACEHOLDER until D-001 sweep
-        cusum_cfg = config.get("cusum", {})
-        self.cusum_params = CusumParams(
-            mu0=float(cusum_cfg.get("mu0", 0.05)),  # overwritten by calibrate()
-            sigma=float(cusum_cfg.get("sigma", 0.02)),
-            delta=float(cusum_cfg.get("delta", 0.1)),
-            arl0_target=float(cusum_cfg.get("arl0_target", 500)),
-        )
 
-    # -- calibration / placement -------------------------------------------
+class RunSession:
+    """Scores one pipeline run, step by step."""
 
-    def calibrate(self, clean_chrs_values: list[float]) -> tuple[float, float]:
-        """Recalibrate μ0/σ from labeled-clean CHRS values (README §4.7).
+    def __init__(self, engine: CascadeGuardEngine, template_id: str, run_id: str) -> None:
+        self.engine = engine
+        self.run_id = run_id
+        self.graph = PipelineGraph(template_id)
+        self.scores: dict[str, StepScore] = {}
+        self.alert: Alert | None = None
+        self.detector = RunDetector(engine.calibration)
+        self.monitors = engine.monitor_set(template_id)
 
-        Clears the detector pool afterwards: CusumDetector fixes κ and h at
-        construction, so pooled detectors would otherwise keep running on the
-        stale (placeholder) limits.
-        """
-        from core.detection.cusum import calibrate
+    def preview(self, step: Step) -> StepScore:
+        """Score a candidate step without committing it (used for block decisions)."""
+        return self._score(step, allow_entropy=False)
 
-        mu0, sigma = calibrate(clean_chrs_values)
-        self.cusum_params.mu0, self.cusum_params.sigma = mu0, sigma
-        self.detector_pool.clear()
-        return mu0, sigma
+    def add_step(self, step: Step) -> StepScore:
+        """Commit a step: score it, advance the detector, alert if needed."""
+        self.graph.add_step(step)
+        score = self._score(step, allow_entropy=True)
+        if score.is_claim:  # steps that state no facts leave the detector untouched
+            score.above_limit = self.detector.update(score.chrs, score.depth)
+        self.scores[step.id] = score
+        if score.above_limit and self.alert is None:
+            H = {n: s.own for n, s in self.scores.items()}
+            alpha = {(p, n): a for n, s in self.scores.items() for p, a in s.alpha.items()}
+            self.alert = Alert(
+                alert_id=str(uuid.uuid4()),
+                run_id=self.run_id,
+                triggered_at_step=step.id,
+                s_n_value=score.s_n,
+                root_causes=localize_root_cause(self.graph, alpha, H),
+            )
+        return score
 
-    def refresh_placement(
-        self,
-        template_id: str,
-        graph: PipelineGraph,
-        history: list[tuple[Any, Any]] | None = None,
-        use_measured_costs: bool = False,
-    ) -> set[str]:
-        """Offline/nightly recompute of S* for a pipeline template (README §4.8).
-
-        Two Phase 8 upgrades over the v1 structural proxy, both opt-in:
-        - ``history``: (graph, h_cascade-map | AnalysisResult) pairs →
-          trace-simulated marginal risk (core/placement/risk_model.py) where
-          risk MASS comes from real H_cascade instead of uniform descendant mass
-        - ``use_measured_costs``: live-measured monitor-primitive latencies
-          (core/placement/costs.py) instead of config placeholder ratios
-        Both fall back to the documented structural proxy / config values when
-        absent, and the result is written through the PlacementCache
-        (in-process or Redis) that the live path reads.
-        """
-        from core.placement.greedy_optimizer import greedy_monitor_placement
-
-        mp_cfg = self.config.get("monitor_placement", {})
-        budget = float(mp_cfg.get("budget_B", 10.0))
-        if use_measured_costs:
-            if self._measured_costs is None:
-                from core.placement.costs import measure_monitor_costs
-
-                self._measured_costs = measure_monitor_costs(self)
-            kind_costs = dict(self._measured_costs)
-        else:
-            # Fallback mirrors configs/default.yaml ratios (LLM-call ~= 1.0, embed ~ 0.05)
-            # so analysis works before Phase 8 empirical calibration lands.
-            kind_costs = {
-                k: float(v)
-                for k, v in mp_cfg.get(
-                    "step_kind_costs",
-                    {
-                        "plan": 0.05,
-                        "retrieve": 0.05,
-                        "reason": 0.05,
-                        "tool_call": 1.1,
-                        "synthesize": 1.1,
-                    },
-                ).items()
-            }
-        weights: dict[str, float] = {}
-
-        if history:
-            from core.placement.risk_model import HistoricalRiskModel
-
-            marginal_risk = HistoricalRiskModel(history).marginal_risk
-        else:
-            # Structural PROXY (flagged in v1): uniform descendant mass. Kept as
-            # the fallback when no historical traces exist for the template.
-            def marginal_risk(step_id: str, selected: set[str]) -> float:
-                return CascadeGuardEngine._marginal_mass(step_id, selected, graph)
-
-        s_star = greedy_monitor_placement(
-            graph, weights, budget, marginal_risk, step_kind_costs=kind_costs
-        )
-        self._placement_cache.put(template_id, s_star)
-        return s_star
-
-    @staticmethod
-    def _marginal_mass(step_id: str, selected: set[str], graph: PipelineGraph) -> float:
-        """Proxy Δrisk: uncovered descendant risk-mass reachable from step_id."""
-        reach = _descendants(graph, step_id)
-        mass = 0.0
-        for target in reach:
-            if target in selected:
-                continue
-            dist = _min_distance(graph, step_id, target)
-            mass += 1.0 / (1.0 + dist)
-        return mass + 1.0  # monitoring the step itself always has standalone value
-
-    # -- main analysis -------------------------------------------------------
-
-    def analyze_run(self, graph: PipelineGraph, run_id: str | None = None) -> AnalysisResult:
-        start = time.perf_counter()
-        run_id = run_id or str(uuid.uuid4())
-
-        # 1. Cheap-fidelity faithfulness H(s_i) everywhere (Eq. 3-4).
-        H: dict[str, float | None] = {}
-        for node_id, step in graph.nodes.items():
-            H[node_id] = hallucination_score(step.output, step.retrieved_docs, self.embedder)
-        numeric_H = {nid: (h if h is not None else 0.0) for nid, h in H.items()}
-
-        # 2. α_ij per edge, tagged by method (AGENTS.md §2.3).
-        alpha_results = self._estimate_all_alpha(graph)
-
-        # 3-4. H_cascade via single topological pass; CHAF; Theorem 1 guard.
-        alpha_plain = {edge: res.value for edge, res in alpha_results.items()}
-        h_cascade = compute_h_cascade(graph, alpha_plain, numeric_H)
-        chaf = compute_chaf(h_cascade, numeric_H)
-        assert_theorem_1(graph, chaf)
-
-        # 5. Monitor placement S* — expensive scoring ONLY here (AGENTS.md §2.4).
-        # Live path READS the precomputed set from the placement cache
-        # (in-process or Redis) and only recomputes on a cache miss.
-        template = graph.pipeline_template_id
-        s_star = self._placement_cache.get(template)
-        if s_star is None:
-            s_star = self.refresh_placement(template, graph)
-
-        # 6. Semantic entropy strictly limited to S*.
-        se_values: dict[str, float] = {}
-        monitored: dict[str, str] = {nid: "cheap" for nid in graph.nodes}
-        if self.generate_fn is not None and self.entail_fn is not None:
-            for step_id in sorted(s_star & set(graph.nodes)):
-                step = graph.nodes[step_id]
-                se_values[step_id] = semantic_entropy(
-                    step_id,
-                    step.output,
-                    self.generate_fn,
-                    self.entail_fn,
-                    selected_steps=s_star,
-                    K=self.se_k,
-                    cluster_threshold=self.se_threshold,
-                )
-                monitored[step_id] = "full"
-
-        # 7. CHRS (Eq. 10); unmonitored steps get se=0 at 'cheap' fidelity.
-        chrs_values = {
-            nid: chrs_fn(h_cascade[nid], se_values.get(nid, 0.0), self.lambda_)
-            for nid in graph.nodes
-        }
-
-        # 8. Online CUSUM across the run's topo order (per-run state).
-        detector = self.detector_pool.get_or_create(run_id, self.cusum_params)
-        alerts: list[Alert] = []
-        for node_id in graph.topo_order():
-            fired = detector.update(chrs_values[node_id])
-            if fired:
-                causes = localize_root_cause(graph, alpha_plain, h_cascade, node_id)
-                alerts.append(
-                    Alert(
-                        alert_id=str(uuid.uuid4()),
-                        run_id=run_id,
-                        triggered_at_step=node_id,
-                        s_n_value=detector.S,
-                        root_causes=causes,
-                    )
-                    if not alerts
-                    else alerts[-1]  # dedupe within one analysis pass (TODO Phase 12)
-                )
-        if alerts:
-            # One alert per analysis pass; keep first trigger + its root causes.
-            alerts = alerts[:1]
-
+    def result(self) -> AnalysisResult:
         return AnalysisResult(
-            run_id=run_id,
+            run_id=self.run_id,
+            steps=self.scores,
+            alerts=[self.alert] if self.alert else [],
+            elapsed_ms=sum(s.elapsed_ms for s in self.scores.values()),
+        )
+
+    def _score(self, step: Step, allow_entropy: bool) -> StepScore:
+        start = time.perf_counter()
+        engine = self.engine
+        missing = [p for p in step.predecessors if p not in self.scores]
+        if missing:
+            raise ValueError(f"step {step.id!r} reads unknown steps {missing}")
+        preds = [self.graph.nodes[p] for p in step.predecessors]
+
+        grounding = engine.ground(step, preds)
+        alpha, method = grounding.alpha, grounding.method
+        if step.attention_alpha is not None and engine.use_attention:
+            alpha = {p.id: step.attention_alpha.get(p.id, 0.0) for p in preds}
+            method = "attention"
+        scale = max(1.0, sum(alpha.values()))  # Condition A
+        alpha = {p: a / scale for p, a in alpha.items()}
+
+        unsupported, doubt = grounding.H, None
+        if unsupported is not None and unsupported >= engine.gate:
+            doubt = engine.second_look(step)
+        H = unsupported if unsupported is None or doubt is None else unsupported * doubt
+        own = H or 0.0
+        parents = [self.scores[p] for p in step.predecessors]
+        h_cascade = own + sum(alpha[p.step_id] * p.h_cascade for p in parents)
+        max_h = max([own, *(p.max_h for p in parents)])
+        depth = 1 + max(p.depth for p in parents) if parents else 0
+
+        se: float | None = None
+        if allow_entropy and step.id in self.monitors and step.prompt:
+            se = engine.entropy(step, self.monitors)
+        chrs = h_cascade if se is None else chrs_fn(h_cascade, se, engine.lambda_)
+        is_claim = step.kind in CLAIM_KINDS
+        s_n = self.detector.project(chrs, depth) if is_claim else self.detector.S
+        return StepScore(
+            step_id=step.id,
+            depth=depth,
             H=H,
+            unsupported=unsupported,
+            disagreement=doubt,
             h_cascade=h_cascade,
-            chaf=chaf,
-            chrs=chrs_values,
-            alpha_edges=alpha_results,
-            monitored_fidelity=monitored,
-            semantic_entropy_values=se_values,
-            alerts=alerts,
+            max_h=max_h,
+            chaf=h_cascade / max_h if max_h > 0 else 1.0,
+            alpha=alpha,
+            alpha_method=method,
+            chrs=chrs,
+            s_n=s_n,
+            above_limit=is_claim and s_n > self.detector.cal.h,
+            is_claim=is_claim,
+            se=se,
             elapsed_ms=(time.perf_counter() - start) * 1000.0,
         )
 
-    # -- internals -------------------------------------------------------------
 
-    def _estimate_all_alpha(self, graph: PipelineGraph) -> dict[tuple[str, str], AlphaResult]:
-        results: dict[tuple[str, str], AlphaResult] = {}
-        for src, dst in graph.edges:
-            results[(src, dst)] = self._estimate_alpha(graph.nodes[src], graph.nodes[dst])
-        return results
+class CascadeGuardEngine:
+    """Holds the models, the calibration and the monitor sets. Runs share it."""
 
-    def _estimate_alpha(self, source: Step, target: Step) -> AlphaResult:
-        clamp_max = float(self.config.get("propagation_estimator", {}).get("clamp_max", 1.0))
-        result = self._dispatch_alpha(source, target)
-        if result.value > clamp_max or abs(result.raw_value) > clamp_max + 1e-9:
-            # Clamping keeps Theorem 1 sound; a >clamp raw value signals an
-            # estimator bug upstream — surfaced here rather than hidden.
-            result = AlphaResult(
-                value=float(np.clip(result.raw_value, 0.0, clamp_max)),
-                raw_value=result.raw_value,
-                method=result.method,
-            )
-        return result
+    def __init__(
+        self,
+        config: dict[str, Any],
+        embedder: EmbeddingFn,
+        entail_fn: EntailmentFn | None = None,
+        generate_fn: Callable[[str], str] | None = None,
+        calibration: Calibration | None = None,
+    ) -> None:
+        self.config = config
+        self.embedder = embedder
+        self.entail_fn = entail_fn
+        self.generate_fn = generate_fn
+        self.calibration = calibration or UNCALIBRATED
 
-    def _dispatch_alpha(self, source: Step, target: Step) -> AlphaResult:
-        track = self.alpha_track
-        # Track A requires the attention matrix on the TARGET step (A^(j)).
-        if track == "attention" or target.attention_weights is not None:
-            if target.attention_weights is None:
-                raise PropagationDependencyError(
-                    f"track 'attention' requested but step {target.id!r} carries no "
-                    "attention_weights (white-box model access required)"
-                )
-            return propagation_coefficient_attention(
-                target.attention_weights,
-                self._source_span_in_context(source, target),
-            )
-        if track == "nli_proxy":
-            if self.entail_fn is None:
-                raise PropagationDependencyError(
-                    "track 'nli_proxy' requires an entail_fn (NLI model) — "
-                    "see configs/default.yaml propagation_estimator.nli_model"
-                )
-            return NliProxyEstimator(self.entail_fn)(source.output, target.output)
-        if track == "counterfactual":
-            if not self.expensive_mode:
-                raise PropagationDependencyError(
-                    "track 'counterfactual' is gated behind expensive_mode=true"
-                )
-            if self.counterfactual_stack is None:
-                raise PropagationDependencyError(
-                    "track 'counterfactual' requires a CounterfactualEstimator stack"
-                )
-            context = "\n".join(d.content for d in target.retrieved_docs)
-            return self.counterfactual_stack(source.output, context, target.output)
-        raise ValueError(f"unknown propagation track {track!r}")
+        scoring = config.get("scoring", {})
+        self.tier = str(scoring.get("tier", "nli" if entail_fn else "cosine"))
+        if self.tier not in TIERS:
+            raise ValueError(f"unknown scoring tier {self.tier!r}; expected one of {TIERS}")
+        if self.tier == "nli" and entail_fn is None:
+            raise ValueError("scoring.tier='nli' needs an entailment model")
+        self.use_attention = bool(scoring.get("use_attention_alpha", False))
+        self.gate = float(scoring.get("second_look_gate", GATE))
+        self.samples = int(scoring.get("second_look_samples", 10))
+        self.lambda_ = float(config.get("risk_combiner", {}).get("lambda", 0.6))
+        se_cfg = config.get("semantic_entropy", {})
+        self.use_entropy = bool(se_cfg.get("enabled", False))
+        self.se_k = int(se_cfg.get("K", 10))
+        self.se_threshold = float(se_cfg.get("cluster_threshold", 0.5))
+        self.placement_cfg = config.get("monitor_placement", {})
+        self._placement_cache = build_placement_cache(
+            self.placement_cfg.get("cache_backend", "in_process")
+        )
 
-    @staticmethod
-    def _source_span_in_context(source: Step, target: Step) -> list[int]:
-        """Token positions of o_i inside c_j — approximate by proportional split.
+    # -- scoring hooks used by RunSession ------------------------------------
 
-        PAPER-verified against the PDF text (Def. 2): α_ij is the per-row attention
-        fraction on o_i's span, averaged over all L_j rows; idx(o_i) selects context
-        columns only. Exact token alignment requires the tokenizer that produced the
-        attention matrix — TODO Phase 3's off-by-one warning applies until wired.
-        """
-        n_ctx = target.attention_weights.shape[1] if target.attention_weights is not None else 0
-        return list(range(n_ctx))
+    def ground(self, step: Step, preds: list[Step]) -> Grounding:
+        """Check a step against its context: documents as evidence, claims as inputs."""
+        if step.kind not in CLAIM_KINDS:
+            return Grounding(None, {p.id: 0.0 for p in preds}, self.tier)
+        docs = [d.evidence for d in step.retrieved_docs]
+        for p in preds:
+            if p.kind == "retrieve":  # reading a retrieval step means reading its documents
+                docs += [d.evidence for d in p.retrieved_docs] or [p.output]
+        docs = list(dict.fromkeys(docs))
+        claims = {p.id: p.output for p in preds if p.kind in CLAIM_KINDS}
+        if self.tier == "nli" and self.entail_fn is not None:
+            found = ground_nli(step.output, docs, claims, self.entail_fn)
+        else:
+            found = ground_cosine(step.output, docs, claims, self.embedder)
+        alpha = {p.id: found.alpha.get(p.id, 0.0) for p in preds}
+        return Grounding(found.H, alpha, found.method)
 
+    def second_look(self, step: Step) -> float | None:
+        """Ask the same question again; None when that is not possible."""
+        if self.samples < 1 or self.generate_fn is None or self.entail_fn is None:
+            return None
+        if not step.prompt:
+            return None
+        answers = sample_many(self.generate_fn, step.prompt, self.samples)
+        return disagreement(step.output, answers, self.entail_fn)
 
-def _descendants(graph: PipelineGraph, start: str) -> list[str]:
-    seen: set[str] = set()
-    frontier = [start]
-    while frontier:
-        node = frontier.pop()
-        for succ in graph.edges_out_of(node):
-            if succ not in seen:
-                seen.add(succ)
-                frontier.append(succ)
-    return sorted(seen)
+    def entropy(self, step: Step, monitors: set[str]) -> float | None:
+        if not self.use_entropy or self.generate_fn is None or self.entail_fn is None:
+            return None
+        if not step.prompt:
+            return None
+        return semantic_entropy(
+            step.id,
+            step.prompt,
+            self.generate_fn,
+            self.entail_fn,
+            selected_steps=monitors,
+            K=self.se_k,
+            cluster_threshold=self.se_threshold,
+        )
 
+    # -- running ---------------------------------------------------------------
 
-def _min_distance(graph: PipelineGraph, start: str, target: str) -> int:
-    from collections import deque
+    def start_run(self, template_id: str = "adhoc", run_id: str | None = None) -> RunSession:
+        return RunSession(self, template_id, run_id or str(uuid.uuid4()))
 
-    dist = {start: 0}
-    q: deque[str] = deque([start])
-    while q:
-        node = q.popleft()
-        if node == target:
-            return dist[node]
-        for succ in graph.edges_out_of(node):
-            if succ not in dist:
-                dist[succ] = dist[node] + 1
-                q.append(succ)
-    return 10**9
+    def analyze_run(self, graph: PipelineGraph, run_id: str | None = None) -> AnalysisResult:
+        """Replay a finished trace through the live path."""
+        if graph.pipeline_template_id not in self._placement_cache:
+            self.refresh_placement(graph.pipeline_template_id, structural_prior(graph))
+        session = self.start_run(graph.pipeline_template_id, run_id)
+        for step in graph.nodes.values():
+            session.add_step(step)
+        return session.result()
+
+    # -- offline jobs -----------------------------------------------------------
+
+    def calibrate(
+        self, clean_results: list[AnalysisResult], target_far: float = 0.05
+    ) -> Calibration:
+        """Learn μ, σ and the control limit from clean runs (Proposition 2)."""
+        runs = [[(s.depth, s.chrs) for s in r.steps.values() if s.is_claim] for r in clean_results]
+        alarm = self.config.get("alarm", {})
+        self.calibration = calibrate(
+            runs, target_far, alarm.get("statistic", "peak"), float(alarm.get("cusum_k", 0.5))
+        )
+        return self.calibration
+
+    def monitor_set(self, template_id: str) -> set[str]:
+        """S* for this template; empty until refresh_placement has run."""
+        return self._placement_cache.get(template_id) or set()
+
+    def refresh_placement(
+        self, template_id: str, history: History, costs: dict[str, float] | None = None
+    ) -> set[str]:
+        """Recompute S* from past runs and store it for the live path."""
+        kind_costs = self.placement_cfg.get("step_kind_costs", {})
+        if costs is None:
+            costs = {
+                nid: float(kind_costs.get(step.kind, 1.0))
+                for graph, _, _ in history
+                for nid, step in graph.nodes.items()
+            }
+        budget = float(self.placement_cfg.get("budget_B", 2.0))
+        s_star = optimize_placement(costs, budget, CapturedRisk(history))
+        self._placement_cache.put(template_id, s_star)
+        return s_star

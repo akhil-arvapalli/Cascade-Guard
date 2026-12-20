@@ -21,8 +21,22 @@ jobs:
       - name: Lint (ruff)
         run: ruff check .
       - name: Format check (black)
-        run: black --check core sdk api storage eval tests
+        run: black --check .
       - name: Type-check (mypy)
         run: mypy
       - name: Tests (pytest)
         run: pytest -q
+
+  dashboard:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build

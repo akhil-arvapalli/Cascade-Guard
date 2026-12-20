@@ -1,87 +1,64 @@
-# CascadeGuard default configuration (README §9).
-# Every tunable knob lives here — never hardcode these values inline (AGENTS.md §2.6).
-# NOTE: `lambda` is a PLACEHOLDER until the cross-validation sweep in README §6 / TODO
-# Phase 14 has been run — see DECISIONS.md D-001.
+# CascadeGuard configuration with real models (needs the [models] extra).
+# For a machine without PyTorch, use configs/light.yaml instead:
+#   set CASCADEGUARD_CONFIG=configs/light.yaml
+# Every tunable number lives here, never inline in the code.
 
-risk_combiner:
-  lambda: 0.6 # PLACEHOLDER — tune via grid/Bayesian search on held-out split, then log in DECISIONS.md
+scoring:
+  tier: "nli" # "nli" = entailment model, sentence level | "cosine" = embeddings only
+  second_look_gate: 0.2 # ask the model again when at least this much seems unsupported
+  second_look_samples: 10 # how many times; 0 switches the second look off
+  use_attention_alpha: false # true: prefer measured attention (Eq. 6) when a step carries it
 
-cusum:
-  arl0_target: 500 # → <0.2% false-alarm rate per Eq. 12
-  # δ must sit near σ/2 of the CALIBRATED σ (AGENTS.md §3 Eq.12 regime note):
-  # calibrated σ≈0.059 (scripts/calibrate.py, production wiring) → δ=0.03 gives
-  # |Δ|=δ/(2σ)≈0.25, the empirically validated regime. Revisit after any
-  # embedding-backend change (V2-1/D-003) — placeholder H inflates clean CHRS tails.
-  delta: 0.03 # minimum detectable CHRS shift
-  # mu0 / sigma are NOT set here — they must come from calibrate() on labeled-clean traces.
-  calibration_store_path: "data/calibration.json" # persisted by scripts/calibrate.py; reloaded at boot
-
-monitor_placement:
-  budget_B: 10.0 # compute-cost units per pipeline execution
-  refresh_schedule: nightly
-  cache_backend: "in_process" # "in_process" | "redis" (CASCADEGUARD_REDIS_URL) — Phase 8: live path reads precomputed S*
-  # Live-measure monitor costs on placement refresh (core/placement/costs.py).
-  # Non-deterministic timings — tests and CI keep false; jobs/refresh.py turns it on.
-  measure_costs: false
-  # Per-step-kind monitoring costs, calibrated empirically from Phases 2-5 measurements.
-  # Units: one LLM call ~= 1.0; embedding call ~= 0.02 (placeholder ratios, recalibrate).
-  step_kind_costs:
-    plan: 0.05
-    retrieve: 0.05
-    reason: 0.05
-    tool_call: 1.1
-    synthesize: 1.1
-
-propagation_estimator:
-  track: "nli_proxy" # "attention" | "nli_proxy" | "counterfactual"
-  expensive_mode: false # gates counterfactual re-execution (extra LLM call per edge)
-  nli_model: "microsoft/deberta-large-mnli" # placeholder choice — flag before finalizing
-  clamp_max: 1.0 # alpha_ij is clamped to [0, clamp_max]; unclamped >1 values break Theorem 1
-
-semantic_entropy:
-  K: 10 # samples per monitored step — ONLY run on steps in S*, never unconditionally
-  cluster_threshold: 0.85 # bidirectional-entailment probability threshold
-  generation_temperature: 1.0
+models:
+  nli: "MoritzLaurer/deberta-v3-large-zeroshot-v2.0"
+  llm: "Qwen/Qwen2.5-3B-Instruct" # runs the demo agent and the second look
+  load_llm: true # false: no demo agent, no second look, about 1.5 GB less GPU memory
 
 embeddings:
-  # Deterministic dependency-free embedder for v1/tests; swap to sentence-transformers
-  # for real runs (DECISIONS.md D-003 still open — bge-base-en-v1.5 vs e5-base).
-  backend: "hashing" # "hashing" | "sentence-transformers"
-  model: "bge-base-en-v1.5" # used when backend == "sentence-transformers"
-  dim: 256 # hashing backend dimensionality (real models: 768)
-  max_concat_chars: 6000 # cap on R(s_i) concatenation; chunk-average beyond this
-  similarity_edge_threshold: 0.62 # dynamic edge-inference fallback cosine threshold
+  backend: "semantic" # "semantic" | "hashing"
+  model: "BAAI/bge-small-en-v1.5"
 
-edge_inference:
-  ngram_size: 3
-  ngram_overlap_threshold: 0.15
+alarm:
+  statistic: "peak" # "peak" = highest cascade score | "cusum" = running total, for long runs
+  target_far: 0.05 # at most this share of clean runs may raise an alarm
+  cusum_k: 0.5 # cusum only: allowance, in standard deviations of clean-run risk
+  calibration_path: "data/calibration.json" # written by scripts/calibrate.py
 
-graph:
-  allow_cycles: false # DAG violation is a loud error by design (TODO Phase 1)
+# Uncertainty check on a fixed set of steps. Off: the second look did better in our tests.
+semantic_entropy:
+  enabled: false
+  K: 10 # samples per monitored step
+  cluster_threshold: 0.5 # two-way entailment probability for "same meaning"
 
-storage:
-  backend: "memory" # "memory" | "postgres"
-  dsn_env_var: "CASCADEGUARD_PG_DSN"
+risk_combiner:
+  lambda: 0.6 # weight of H_cascade against semantic entropy (Eq. 10)
+
+monitor_placement:
+  budget_B: 2.0 # cost units per run that may go to semantic entropy
+  cache_backend: "in_process" # "in_process" | "redis" (CASCADEGUARD_REDIS_URL)
+  step_kind_costs: # cost of monitoring one step of this kind; 1.0 = one K-sample batch
+    plan: 1.0
+    retrieve: 1.0
+    reason: 1.0
+    tool_call: 1.0
+    synthesize: 1.0
+
+blocking:
+  mode: "notify_only" # "notify_only" | "block": what POST /v1/decision may answer
+  max_risk: null # optional extra limit on a single step's risk, e.g. 0.8
 
 alerts:
-  sinks: [] # e.g. [{type: webhook, url: ...}, {type: slack, url: ...}]
+  sinks: [] # e.g. [{type: slack, url: ...}, {type: webhook, url: ...}]
+
+storage:
+  backend: "memory" # "memory" | "postgres" (DSN from CASCADEGUARD_PG_DSN)
+  dsn_env_var: "CASCADEGUARD_PG_DSN"
 
 ingestion:
-  # "inline" = synchronous POST /analyze (default); "redis_stream" = agents
-  # POST /v1/ingest and api/worker.py consumes (async path). Redis URL comes
-  # from CASCADEGUARD_REDIS_URL; mode=redis_stream fails fast at boot if Redis
-  # is unreachable.
-  mode: "inline"
+  mode: "inline" # "inline" | "redis_stream" (then run: python -m api.worker)
   stream_name: "cascadeguard:trace_events"
   consumer_group: "cascadeguard-workers"
 
-blocking:
-  # In-band decision endpoint POST /v1/decision/{run_id}/{step_id} (Phase 12):
-  # notify_only returns scores but never blocks; block enforces the gates below.
-  mode: "notify_only" # "notify_only" | "block"
-  # Absolute CHRS gate on top of the CUSUM control-limit projection — catches
-  # single-step risk before S_n accumulates. null disables the gate.
-  threshold_tau: null # e.g. 0.6
-
-latency_budget_ms:
-  cheap_check_per_step: 12 # the paper's headline overhead target
+logging:
+  json: true
+  level: "WARNING" # INFO logs every request

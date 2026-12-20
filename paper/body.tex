@@ -1,0 +1,127 @@
+\input{abstract}
+
+\begin{IEEEkeywords}
+hallucination detection, retrieval-augmented generation, LLM agents, error propagation, root-cause analysis, CUSUM, conformal prediction
+\end{IEEEkeywords}
+
+\section{Introduction}
+Language-model agents answer complex questions in steps: they plan, search, reason over what they found, search again, and combine the results~\cite{lewis2020rag,yao2023react}. Each step reads the output of earlier ones. This creates a failure that checking a single answer cannot see. Suppose an agent is asked where the director of a film was born, and its first step names the wrong director. The second step looks up that person's birthplace and reports it correctly. The third joins the two statements and adds nothing of its own. The answer is wrong although only one step made a mistake, and the last two pass any check that compares them with what they were given. We call this a \emph{cascading hallucination}.
+
+Most hallucination detectors judge one output against one context~\cite{es2024ragas,manakul2023selfcheckgpt,min2023factscore,niu2024ragtruth}. Newer methods look at whole runs. They propagate uncertainty along a trajectory~\cite{zhao2025saup,duan2025uprop}, score the stages of an agentic RAG pipeline~\cite{mishra2026charm}, trace the claims of a finished output back to their sources~\cite{metropolitansky2026veritrail}, or raise calibrated alarms at run time~\cite{kumar2026cura}. Whoever operates an agent has two questions while it is still running: \emph{which step} has to be fixed, and \emph{how often} will the monitor stop a run that was fine? Each of these methods answers at most one of them.
+
+CascadeGuard answers both. It scores each step as it finishes, separates the risk a step created from the risk it inherited, and raises an alarm whose false-alarm rate is controlled. Our contributions are:
+\begin{itemize}
+\item A cascade score on the run graph that separates own from inherited risk. The step where an error entered can be read off the same scores that raise the alarm, and the risk of a run splits \emph{exactly} by origin (Sections~\ref{sec:score} and~\ref{sec:root}).
+\item Theory for it: a tight depth bound, and a proof that single-step checks can underestimate risk without limit (Section~\ref{sec:score}).
+\item A \emph{second look} that re-queries the generator only at steps an entailment model finds suspicious, and an online alarm with a distribution-free bound on false alarms \emph{per run} (Sections~\ref{sec:look} and~\ref{sec:detect}).
+\item A benchmark of real agent runs on 2--4 hop questions in which the first wrong step is known, for planted errors and for the agent's own, with a test set generated after the method was fixed, and a report that includes what did not work (Sections~\ref{sec:setup}--\ref{sec:results}).
+\end{itemize}
+Everything runs on one laptop GPU with 4\,GB of memory. Code, runs and scores are released.
+
+\section{Related Work}
+\textbf{Checking one output.} RAGAS~\cite{es2024ragas}, ARES~\cite{saadfalcon2024ares} and FActScore~\cite{min2023factscore} compare an answer, or the claims in it, with evidence. SelfCheckGPT~\cite{manakul2023selfcheckgpt} and semantic entropy~\cite{farquhar2024semantic} compare repeated samples. Entailment models are a strong base for such checks~\cite{laban2022summac}. None of these models the flow between steps.
+
+\textbf{Errors that spread.} Zhang et al.~\cite{zhang2024snowball} show that a model defends its own earlier mistakes. SAUP~\cite{zhao2025saup} weights and aggregates step uncertainties; UProp~\cite{duan2025uprop} separates intrinsic from inherited uncertainty with mutual information, using repeated sampling. Both output one uncertainty per run. Jamshidi et al.~\cite{jamshidi2026cascade} measure three-agent chains and find that hallucination can shrink as well as grow, which is why our score allows a step that consults evidence to inherit less. CHARM~\cite{mishra2026charm} is closest to our setting: it also studies cascades in agentic RAG on a pipeline graph and combines three stage signals with fixed weights and a tuned threshold. It reports empirical false-positive rates, names conformal calibration as future work, and does not report how often the originating step is identified.
+
+\textbf{Finding the responsible step.} VeriTrail~\cite{metropolitansky2026veritrail} is closest in aim. It takes the graph of a completed process and follows each claim of the final output backward with a language model; for an unsupported claim it reports the stage at which support was lost. It offers two things we do not: an evidence trail for claims that are correct, and tests on processes with more than 100\,000 intermediate texts. Our method differs in three ways. It scores every step while the agent runs, so that an alarm can come before a wrong statement is used. It bounds the false-alarm rate of a run. And we measure how often the named step is right, on runs whose first wrong step is known. VeriTrail's human labels cover the final outputs; its error stages are analyzed by how often each occurs and how well variants of the method agree.
+
+Who\&When~\cite{zhang2025whowhen}, TRAIL~\cite{deshpande2025trail} and AgentHallu~\cite{liu2026agenthallu} also ask after a failure which step caused it, usually with a large model reading the whole log. On AgentHallu the best of 13 models names the right step in 41.1\% of cases.
+
+\textbf{Runtime alarms.} CURA~\cite{kumar2026cura} fuses telemetry of computer-use agents into a CUSUM statistic with a certified false-alarm rate. Our detector has the same goal but watches what the steps say instead of telemetry, and it also names an origin.
+
+\section{Cascade Score}\label{sec:score}
+\subsection{Runs as graphs}
+A run is a directed acyclic graph $G=(V,E)$. Step $s_j$ produces output $o_j$ from retrieved documents $R_j$ and the outputs of the steps it read:
+\begin{equation}
+c_j = R_j \cup \{o_i : (i,j)\in E\}.
+\end{equation}
+Plans and searches state no facts and receive no score.
+
+\subsection{Own risk and reliance}
+Let $e(p,h)\in[0,1]$ be the probability that text $p$ entails sentence $h$, from an entailment model. For a sentence $h$ of $o_j$, let $d_h$ be the best support by documents (each alone, or all joined), and $u_h$ the support by all earlier outputs joined. The support by step $i$ is
+\begin{equation}
+p_{ih}=\max\bigl(e(o_i,h),\; u_h-u_h^{-i}\bigr),
+\end{equation}
+where $u_h^{-i}$ leaves $o_i$ out. The second term credits a step whose fact is necessary but not sufficient, as when a sentence joins two findings. The \emph{unsupported part} of a step is
+\begin{equation}
+U_j = 1-\operatorname*{mean}_{h\in o_j}\max\bigl(d_h,\,u_h,\,\max_i p_{ih}\bigr),
+\end{equation}
+and its \emph{reliance} on step $i$ is
+\begin{equation}
+\alpha_{ij}=\operatorname*{mean}_{h\in o_j}\frac{p_{ih}}{\max\bigl(1,\;d_h+\sum_k p_{kh}\bigr)}.\label{eq:alpha}
+\end{equation}
+Documents compete for the same budget, so a step that verified a fact against evidence inherits less. By construction
+\begin{equation}
+\textstyle\sum_i \alpha_{ij}\le 1\quad\text{for every } j.\label{eq:budget}
+\end{equation}
+When the generating model is open, $\alpha_{ij}$ can instead be the share of attention on $o_i$ while writing $o_j$, averaged over output tokens, heads and layers. Spans of different steps are disjoint, so~\eqref{eq:budget} holds again.
+
+\subsection{Second look}\label{sec:look}
+Entailment models raise unfair objections, for instance when a paraphrase needs world knowledge. Re-asking the generator makes different mistakes. If $U_j\ge0.2$ we draw $K=10$ new answers to the prompt of $s_j$ and let $D_j$ be one minus the mean entailment of the sentences of $o_j$ by these answers, as in SelfCheckGPT~\cite{manakul2023selfcheckgpt}. The \emph{own risk} is
+\begin{equation}
+H_j=\begin{cases}U_jD_j & \text{if } U_j\ge0.2,\\ U_j & \text{otherwise.}\end{cases}
+\end{equation}
+Because $H_j\le U_j$, a step with low $U_j$ cannot become risky by asking again, so the cost is spent only where it can matter. Without access to the generator, $H_j=U_j$.
+
+\subsection{Cascade score}
+\begin{equation}
+\Hc(j)=H_j+\sum_{(i,j)\in E}\alpha_{ij}\,\Hc(i),\label{eq:cascade}
+\end{equation}
+computed in one pass in the order the steps occur. The inherited risk is $\Hc(j)-H_j$.
+
+\begin{proposition}\label{prop:blind}
+For every $B>0$ there is a two-step run satisfying~\eqref{eq:budget} with $\Hc(2)/H_2>B$.
+\end{proposition}
+\begin{proof}
+Take $H_1=1$, $\alpha_{12}=1$ and $H_2=\varepsilon<1/B$. Then $\Hc(2)/H_2=(\varepsilon+1)/\varepsilon>B$.
+\end{proof}
+A step that faithfully repeats an earlier error looks arbitrarily better in isolation than it is. Risk relative to the \emph{worst step so far}, in contrast, is bounded. Let $M_j=\max\{H_i: i\in\Anc[j]\}$, where $\Anc[j]$ is $j$ and its ancestors, and let $\mathrm{CHAF}(j)=\Hc(j)/M_j$ be the amplification factor.
+
+\begin{theorem}\label{thm:depth}
+Under~\eqref{eq:budget}, $\mathrm{CHAF}(j)\le\depth(j)+1$, and the bound is tight.
+\end{theorem}
+\begin{proof}
+By induction on $d=\depth(j)$. For $d=0$, $\Hc(j)=H_j\le M_j$. For $d\ge1$, every predecessor $i$ has depth at most $d-1$ and $M_i\le M_j$, so $\Hc(i)\le d\,M_j$ and $\Hc(j)\le M_j+\sum_i\alpha_{ij}\,d\,M_j\le(d+1)M_j$. A chain with all $\alpha=1$ and equal $H$ attains it.
+\end{proof}
+If the sums in~\eqref{eq:budget} are at most $\rho<1$, the same induction gives $\Hc(j)\le M_j/(1-\rho)$ at any depth: agents that keep consulting evidence do not accumulate risk without limit.
+
+\section{Root Cause}\label{sec:root}
+$H$ is measured against everything a step was given, including earlier outputs, so a step that repeats an error has low own and high inherited risk. The origin of a cascade is then the \emph{first step with a clearly unsupported claim}: the earliest step with $H_j\ge0.9\max_iH_i$. The tolerance reflects that entailment scores saturate near 1.
+
+To say how much of the damage a step is responsible for, let $I(o,o)=1$ and $I(o,s)=\sum_{(i,s)\in E}\alpha_{is}I(o,i)$ be the total influence of step $o$ on step $s$. Unrolling~\eqref{eq:cascade} and summing over the run gives
+\begin{equation}
+\sum_s\Hc(s)=\sum_oH_o\sum_sI(o,s),\label{eq:split}
+\end{equation}
+an exact split of all risk by origin, reported next to the named step.
+
+\section{Alarm with Controlled False Alarms}\label{sec:detect}
+The monitor keeps one number $S_n$ per run and raises an alarm as soon as $S_n>h$. Our default is the highest cascade score so far, $S_n=\max_{i\le n}\Hc(i)$. We also study the CUSUM statistic~\cite{page1954}, $S_n=\max(0,S_{n-1}+z_n-k)$, where $z_n$ standardizes $\Hc(n)$ with the mean and deviation of clean steps at the same depth.
+
+Textbook choices of $h$ assume independent Gaussian inputs. Here scores are bounded, skewed, and dependent through~\eqref{eq:cascade}. We set $h$ with split conformal prediction~\cite{vovk2005} on whole runs. Let $R_1,\dots,R_m$ be clean runs that influenced nothing else in the detector, $Q_r=\max_nS_n$ on run $r$, and let $h$ be the $\lceil(m+1)(1-\gamma)\rceil$-th smallest $Q_r$.
+
+\begin{proposition}\label{prop:far}
+Let $S_n$ be any statistic computed from the first $n$ steps. If a new clean run is exchangeable with $R_1,\dots,R_m$, it raises an alarm at any step with probability at most $\gamma$.
+\end{proposition}
+\begin{proof}
+$Q_1,\dots,Q_m,Q_{\mathrm{new}}$ are the same function of exchangeable runs. $Q_{\mathrm{new}}>h$ requires its rank among the $m+1$ values to exceed $\lceil(m+1)(1-\gamma)\rceil$, which has probability at most $\gamma$.
+\end{proof}
+The statement covers a whole run of any length, whatever the dependence between its steps. It says nothing about how many bad runs are caught; that is measured in Section~\ref{sec:results}.
+
+\subsection{Fixed plans under a budget}\label{sec:place}
+The second look decides online where to spend model calls. Some systems must fix the checked steps in advance. Given costs $w_s$ and a budget $B$, one can pick the set that would have seen the most risk over past runs $t$:
+\begin{equation}
+\max_{S:\,\sum_{s\in S}w_s\le B}\;F(S)=\frac1T\sum_t\sum_oH^t_o\max_{s\in S}I^t(o,s),\label{eq:place}
+\end{equation}
+with the influence $I$ of Section~\ref{sec:root}. $F$ is monotone and submodular, being a non-negative sum of maxima.
+\begin{theorem}
+Problem~\eqref{eq:place} is strongly NP-hard, even for one run of depth 1 that satisfies~\eqref{eq:budget}.
+\end{theorem}
+\begin{proof}
+Reduce from Exact Cover by 3-Sets~\cite{garey1979} with $3q$ elements and triples $C_1,\dots,C_r$. Create a step with $H=1$ and cost $q+1$ per element, a step with $H=0$ and cost 1 per triple, edges of weight $1/3$ from elements to the triples containing them, and $B=q$. Only triples are affordable and $F(S)=|\bigcup S|/3$, so $F(S)\ge q$ is reachable iff an exact cover exists.
+\end{proof}
+Completing every affordable seed of up to three steps greedily by gain per cost and keeping the best achieves $(1-1/e)$ of the optimum~\cite{sviridenko2004}. We use this plan to place semantic entropy~\cite{farquhar2024semantic} as a baseline for the second look.
+
+\input{setup}
+\input{results}
+
+\input{references}

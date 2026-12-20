@@ -1,127 +1,80 @@
-# CascadeGuard On-Call Runbook
+# Runbook
 
-Operational runbook for the CascadeGuard Core Engine service (`uvicorn api.main:app`).
-Config knobs live in `configs/default.yaml` — never hardcode them elsewhere.
+For whoever looks after a running CascadeGuard server. To start one, see
+[HOW_TO_RUN.md](HOW_TO_RUN.md). All settings are in `configs/default.yaml`.
 
----
+## When an alarm goes off
 
-## 1. When an alert fires
+1. Open the run: dashboard, **Runs**, **Open**. Or `GET /v1/runs/{id}`.
+2. The step marked *Mistake starts here* is the first suspect. Click it and compare what it
+   said with the documents it read.
+3. **It contradicts its documents:** the model made a mistake. Rerun from that step.
+4. **It matches its documents:** either a document is wrong or outdated, or the alarm is
+   false. Check the document.
+5. **Many alarms at once:** something changed (a new model, prompt or document source).
+   Calibrate again.
 
-An alert means the CUSUM detector's running statistic `S_n` crossed the
-control limit `h` for a pipeline run — CHRS (hallucination risk) has shifted
-up persistently, and the root-cause localization has ranked the steps that
-contributed most.
+## Calibrate again
 
-Triage path:
+Needed after changing the agent's model, its prompts, its documents, or anything under
+`scoring` or `models` in the settings.
 
-1. **Dashboard** (`/dashboard` in the browser, or `GET /v1/runs`):
-   find the run — `alerted: true`, status `alerted`. The run detail view shows
-   the DAG, per-step scores, and the alert's root-cause path highlighted.
-2. **Root cause** (`GET /v1/runs/{run_id}` → `alerts[].root_causes`):
-   contribution-ranked steps (share + path length). The top share is where the
-   corrupted content most likely entered. Check that step's `retrieved_docs`
-   first — retrieval poisoning is the common case; a high `chaf` on a
-   deep node suggests propagation of an upstream error.
-3. **CUSUM `S_n`** (`alerts[].s_n_value`): how far past the control limit the
-   run's statistic climbed. One marginal exceedance is worth a look; repeated
-   alerts across runs means the baseline drifted — recalibrate (Section 2).
-4. **Cheap check** (`POST /v1/cheap_check/{run_id}/{step_id}`): sub-12ms cached
-   lookup of a step's last CHRS + monitor fidelity. Use it to confirm a
-   specific step's risk without re-running analysis.
+1. Run the agent on at least 19 inputs it answers correctly (that is the minimum for a 5%
+   false-alarm target; 100 or more is better).
+2. `POST /v1/calibration` with `{"clean_run_ids": [...], "target_far": 0.05}`.
 
-If `blocking.mode: block` (default `notify_only`), the same verdict also gates
-`POST /v1/decision/{run_id}/{step_id}` — see the decision endpoint docs.
+The result is saved and used for new runs at once. A saved calibration made with other
+models is ignored at start-up, and `/health` then shows `"calibrated": false`.
 
-## 2. Recalibrating CUSUM (μ0/σ)
+## Let the server stop an agent
 
-Symptoms: false alarms on clean traffic, or alerts never firing.
+Set `blocking.mode: "block"`. The agent asks `POST /v1/decision/{run}/{step}` before each
+step and holds back when `block` is true. `blocking.max_risk` adds a limit for a single
+step. With `notify_only`, the default, the server reports but never blocks.
 
-```bash
-python scripts/calibrate.py --config configs/default.yaml --dags 10
-```
-
-This harvests CHRS from clean synthetic traces, writes `data/calibration.json`
-(path from `cusum.calibration_store_path`), and is reloaded at every boot
-(`api.main.build_engine`). Also persisted to the trace repository
-(`POST /v1/calibration/cusum` does the same in-band). Keep `cusum.delta`
-within ~σ/2 of the calibrated σ — see the regime note in
-`configs/default.yaml` and `tests/test_cusum.py`.
-
-## 3. Refreshing monitor placement (S\*)
-
-Nightly (or after embedding-backend changes):
-
-```bash
-python jobs/refresh.py --base-url http://127.0.0.1:8000 --use-history
-```
-
-Recomputes the budget-constrained monitor set S\* per discovered pipeline
-template so semantic entropy only runs where it pays (paper §II.H).
-
-## 4. Retention (purge old runs)
-
-```bash
-python jobs/retention.py --days 30
-```
-
-Deletes pipeline runs whose `completed_at` is older than N days (plus their
-steps, edges, CUSUM state, and alerts, in FK-safe order, in one transaction).
-Refuses to run without an explicit `--days`. DSN from `--dsn` or
-`$CASCADEGUARD_PG_DSN`. Runs still in `running` status are never purged.
-
-## 5. Failure notes
-
-- **In-memory store resets on restart.** Default `storage.backend: memory`
-  keeps runs/graphs/alerts in process memory only — restart wipes traces and
-  run graphs. Calibration survives via `data/calibration.json`.
-- **Postgres activation:**
-  1. `docker compose up -d postgres` (pgvector/pgvector:pg16; fresh volumes
-     get `storage/schema.sql` applied automatically via initdb).
-  2. Set `storage.backend: postgres` in config.
-  3. `export CASCADEGUARD_PG_DSN=postgresql://cascadeguard:cascadeguard@localhost:5432/cascadeguard`
-     (name configurable via `storage.dsn_env_var`). The API fails loudly at
-     boot if the variable is unset. Consider appending `?connect_timeout=5` —
-     libpq has no default connect timeout, so an unreachable host would hang
-     requests instead of erroring.
-  4. Pre-existing volume/managed instance only:
-     `python storage/apply_schema.py` (idempotent; fresh volumes skip this).
-  5. `pip install cascadeguard[postgres]` if psycopg is missing (boot raises
-     a RuntimeError naming this extra).
-- **Postgres runs stay `running` in the DB.** Run-completion wiring
-  (`repo.complete_run(...)` / detector `pool.complete`) is not yet called on
-  the analyze path — the API's `run_graphs`/`results` state tracks liveness in
-  process, but persisted rows keep `status='running'` and `completed_at=NULL`.
-  Retention therefore never purges them; wire completion in the ingest path
-  (TODO Phase 15 follow-up) before relying on DB-side status.
-- **Auth misconfiguration fails loudly**: `auth.enabled: true` with an empty
-  `auth.api_key` refuses to boot.
-- **Load test**: `eval/loadtest/load_test.py` (p50 budget 12ms/step).
-
-## 6. Auth (API key)
-
-`config auth: {enabled, api_key, header}` (all default off/empty/`X-API-Key`).
-When enabled, every path except `/docs`, `/openapi.json`, `/health` requires
-the configured header with the exact key (constant-time compare); anything
-else gets `401 {"detail": "unauthorized"}`. Recommended deployment:
+## Send alarms somewhere
 
 ```yaml
-auth:
-  enabled: true
-  api_key: "${CASCADEGUARD_API_KEY}"   # substitute at deploy time — do not commit secrets
-  header: "X-API-Key"
+alerts:
+  sinks:
+    - { type: slack, url: "https://hooks.slack.com/services/..." }
+    - { type: webhook, url: "https://example.com/hook" }
 ```
 
-Keep the key out of the repo: render it from a secret manager / env at deploy
-time (a config preprocessor or `CASCADEGUARD_CONFIG` pointing at a
-non-committed file both work).
+Each run sends at most one alarm. Keep real addresses out of the repository.
 
-## 7. Logging
+## Require a password
 
-`cascadeguard` logger, JSON lines on stdout by default (`logging.json: true`,
-`logging.level: INFO`): timestamp, level, logger, message + extras. Every
-request logs `method`/`path`/`status`/`ms` at INFO. The root logger is never
-reconfigured, so uvicorn's own logging is untouched.
+```yaml
+auth: { enabled: true, api_key: "...", header: "X-API-Key" }
+```
 
-## Run lifecycle
+Everything except `/health` and `/docs` then needs the header. The dashboard has no login
+page, so use this only for servers that agents talk to. Without it, do not open the server
+to a network you do not trust: runs can contain private text.
 
-See AGENTS.md 2026-10-31 entry: runs marked completed/alerted on analyze; worker path GCs detectors; async ingestion via POST /v1/ingest + python -m api.worker.
+## Keep runs in Postgres
+
+1. `docker compose up -d postgres` creates the tables on first start. For an existing
+   database run `python -m storage.apply_schema`.
+2. Set `storage.backend: "postgres"` and `CASCADEGUARD_PG_DSN`.
+3. Delete old runs regularly: `python jobs/retention.py --days 30`.
+
+The dashboard shows runs since the last start; older ones are in the database.
+
+## Use the queue
+
+For many agents at once: `docker compose up -d redis`, set
+`ingestion.mode: "redis_stream"`, start the server, and start **one**
+`python -m api.worker`. Agents post to `/v1/ingest`. The message format is in
+`api/streaming.py`. The worker has been tested with stand-in messages, not under load.
+
+## If something fails
+
+| Failure | What happens |
+|---|---|
+| Entailment model fails | the step request returns an error; nothing is scored silently |
+| Alarm address unreachable | scoring goes on; the error is in the log |
+| Redis down (monitor cache) | the server uses its own copy |
+| Postgres down | step requests fail until it is back |
+| Server restarted mid-run | that run is lost; start it again |

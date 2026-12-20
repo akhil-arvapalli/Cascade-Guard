@@ -1,11 +1,8 @@
-"""CascadeGuard Core Engine service — FastAPI app (TODO Phase 11).
+"""CascadeGuard HTTP service (FastAPI).
 
-Wires: trace ingestion -> engine analysis -> persistence -> alert dispatch.
-Default composition uses the in-memory repository; set storage.backend=postgres
-with CASCADEGUARD_PG_DSN for the real store.
+    uvicorn api.main:create_app --factory
 
-Phase 15 hardening slice lives here too: static API-key auth middleware, JSON
-structured logging with request timing, and GET /health.
+Loads the models named in the config, then serves the API and the dashboard.
 """
 
 from __future__ import annotations
@@ -20,10 +17,9 @@ from datetime import datetime, timezone
 from pathlib import Path as _Path
 from typing import Any
 
-import numpy as np
 import yaml
 from fastapi import FastAPI
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.requests import Request
@@ -35,10 +31,11 @@ _REPO_ROOT = _Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from api.service import RunService  # noqa: E402
 from core.alerts import AlertDispatcher, build_sink  # noqa: E402
 from core.embeddings import load_embedder  # noqa: E402
 from core.engine import CascadeGuardEngine  # noqa: E402
-from core.graph.pipeline_graph import PipelineGraph  # noqa: E402, F401
+from storage.calibration_store import CalibrationStore, scoring_fingerprint  # noqa: E402
 from storage.repository import InMemoryTraceRepository, make_postgres_repository  # noqa: E402
 
 _LOGGER_NAME = "cascadeguard"
@@ -176,43 +173,31 @@ def load_config(path: str | None = None) -> dict[str, Any]:
         return yaml.safe_load(fh)
 
 
+def calibration_store(config: dict[str, Any]) -> CalibrationStore | None:
+    path = config.get("alarm", {}).get("calibration_path")
+    return CalibrationStore(path, scoring_fingerprint(config)) if path else None
+
+
 def build_engine(config: dict[str, Any]) -> CascadeGuardEngine:
-    embedder = load_embedder(config.get("embeddings", {}))
+    """Load the configured models and the saved calibration."""
+    entail_fn = generate_fn = None
+    models = config.get("models", {})
+    if config.get("scoring", {}).get("tier") == "nli":
+        from core.models import NliModel
 
-    # Lightweight Track B entailment surrogate: embedding cosine similarity between
-    # source output and target output. Wired by default so the dashboard/API is
-    # demo-able with zero heavy-model downloads. Swap in a real NLI model
-    # (microsoft/deberta-large-mnli) for production per configs/default.yaml.
-    def entail_fn(source: str, target: str) -> float:
-        a = embedder(source)
-        b = embedder(target)
-        norm = float(np.linalg.norm(a) * np.linalg.norm(b))
-        return float(np.dot(a, b) / norm) if norm > 0 else 0.0
+        entail_fn = NliModel(models["nli"])
+        if models.get("load_llm", False):
+            from core.models import LocalLLM
 
-    engine = CascadeGuardEngine(
+            generate_fn = LocalLLM(models["llm"])
+    store = calibration_store(config)
+    return CascadeGuardEngine(
         config=config,
-        embedder=embedder,
+        embedder=load_embedder(config.get("embeddings", {})),
         entail_fn=entail_fn,
-        # generate_fn / counterfactual_stack: wire real models here when standing up
-        # Track B counterfactual / semantic-entropy backends (DECISIONS D-002/D-003).
+        generate_fn=generate_fn,
+        calibration=store.load() if store else None,
     )
-    _load_persisted_calibration(engine, config)
-    return engine
-
-
-def _load_persisted_calibration(engine: CascadeGuardEngine, config: dict[str, Any]) -> None:
-    """Boot-time reload of persisted CUSUM calibration (data/calibration.json).
-
-    Without this the engine falls back to un-calibrated placeholder μ0/σ and
-    the detector false-alarms on clean traces (smoke test, 2026-10-30).
-    """
-    from storage.calibration_store import DEFAULT_PATH, CalibrationStore
-
-    path = config.get("cusum", {}).get("calibration_store_path", DEFAULT_PATH)
-    cal = CalibrationStore(path).load()
-    if cal is not None:
-        engine.cusum_params.mu0 = cal["mu0"]
-        engine.cusum_params.sigma = cal["sigma"]
 
 
 def _build_repository(cfg: dict[str, Any]) -> Any:
@@ -233,33 +218,31 @@ def _build_repository(cfg: dict[str, Any]) -> Any:
     except ImportError as exc:
         raise RuntimeError(
             "storage backend 'postgres' requires pip install cascadeguard[postgres] "
-            "(psycopg + pgvector); set storage.backend=memory or install the extra"
+            "(psycopg); set storage.backend=memory or install the extra"
         ) from exc
 
 
 def create_app(
     config: dict[str, Any] | None = None,
-    repository: object | None = None,
-    dispatcher: object | None = None,
+    repository: Any | None = None,
+    dispatcher: AlertDispatcher | None = None,
+    engine: CascadeGuardEngine | None = None,
 ) -> FastAPI:
-    cfg = config or load_config()
-    app = FastAPI(title="CascadeGuard Core Engine", version="0.1.0")
-
-    app.state.config = cfg
-    app.state.repository = repository or _build_repository(cfg)
+    cfg = config if config is not None else load_config()
+    app = FastAPI(title="CascadeGuard", version="1.0.0")
     sinks = [build_sink(s) for s in cfg.get("alerts", {}).get("sinks", [])]
-    app.state.dispatcher = dispatcher or AlertDispatcher(sinks)
-    app.state.engine = build_engine(cfg)
-    app.state.run_graphs = {}
-    app.state.results = {}
+    app.state.config = cfg
+    app.state.service = RunService(
+        engine or build_engine(cfg),
+        repository or _build_repository(cfg),
+        dispatcher or AlertDispatcher(sinks),
+    )
 
-    # --- TODO Phase 11: async ingestion path ---------------------------------
-    # When explicitly enabled, wire the Redis client now and fail fast at
-    # boot — a chosen async mode must not boot half-wired and 503 later.
     ingestion_cfg = cfg.get("ingestion", {})
     if ingestion_cfg.get("mode") == "redis_stream":
+        # Fail at start-up rather than on the first request.
         try:
-            import redis  # optional extra: pip install cascadeguard[redis]
+            import redis
         except ImportError as exc:
             raise RuntimeError(
                 "ingestion.mode=redis_stream requires pip install cascadeguard[redis]"
@@ -269,23 +252,24 @@ def create_app(
         client.ping()
         app.state.redis = client
 
-    # --- Phase 15: health endpoint -------------------------------------------
-    from storage.calibration_store import DEFAULT_PATH, CalibrationStore
-
-    cal_path = cfg.get("cusum", {}).get("calibration_store_path", DEFAULT_PATH)
     storage_backend = str(cfg.get("storage", {}).get("backend", "memory"))
+
+    @app.get("/", include_in_schema=False)
+    def home() -> RedirectResponse:
+        return RedirectResponse("/dashboard/")
 
     @app.get("/health")
     def health() -> dict[str, Any]:
-        # `calibrated` = persisted CUSUM calibration exists (file store); the
-        # JSON store is the source of truth because engine.cusum_params is also
-        # mutated at boot from it (and by POST /v1/calibration/cusum).
-        calibrated = bool(CalibrationStore(cal_path).load()) if cal_path else False
-        return {"status": "ok", "storage_backend": storage_backend, "calibrated": calibrated}
+        eng = app.state.service.engine
+        return {
+            "status": "ok",
+            "storage_backend": storage_backend,
+            "scoring_tier": eng.tier,
+            "llm_loaded": eng.generate_fn is not None,
+            "calibrated": eng.calibration.calibrated,
+        }
 
-    # --- Phase 15: auth + request-timing middleware ---------------------------
-    # Middleware added LAST wraps OUTERMOST, so timing wraps auth responses too
-    # (every request gets a latency line, including 401s).
+    # Middleware added last runs first, so timing also covers rejected requests.
     auth_cfg = cfg.get("auth", {})
     if auth_cfg.get("enabled", False):
         api_key = str(auth_cfg.get("api_key", ""))
@@ -296,38 +280,20 @@ def create_app(
             api_key=api_key,
             header=str(auth_cfg.get("header", "X-API-Key")),
         )
-    logger = setup_logging(cfg)
-    app.add_middleware(RequestTimingMiddleware, logger=logger)
+    app.add_middleware(RequestTimingMiddleware, logger=setup_logging(cfg))
 
-    from api.routes.alerts import router as alerts_router
-    from api.routes.calibration import router as calibration_router
-    from api.routes.dashboard import router as dashboard_router
-    from api.routes.decision import router as decision_router
-    from api.routes.ingest import router as ingest_router
+    from api.routes import calibration, dashboard, decision, demo, ingest
 
-    app.include_router(ingest_router)
-    app.include_router(alerts_router)
-    app.include_router(calibration_router)
-    app.include_router(decision_router)
-    app.include_router(dashboard_router)
+    for module in (ingest, calibration, decision, dashboard, demo):
+        app.include_router(module.router)
 
-    # Serve the Phase 13 dashboard UI (built with Vite into dashboard/dist).
-    _DASHBOARD_DIST = _REPO_ROOT / "dashboard" / "dist"
-    if _DASHBOARD_DIST.is_dir():
-        app.mount(
-            "/dashboard",
-            StaticFiles(directory=str(_DASHBOARD_DIST), html=True),
-            name="dashboard",
-        )
+    dist = _REPO_ROOT / "dashboard" / "dist"
+    if dist.is_dir():
+        app.mount("/dashboard", StaticFiles(directory=str(dist), html=True), name="dashboard")
     else:
 
         @app.get("/dashboard", include_in_schema=False)
         def dashboard_not_built() -> dict[str, str]:
-            return {
-                "detail": ("Dashboard not built. Run `cd dashboard && npm run build` then restart.")
-            }
+            return {"detail": "Dashboard not built. Run: cd dashboard && npm run build"}
 
     return app
-
-
-app = create_app()

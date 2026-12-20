@@ -1,14 +1,13 @@
-"""Pluggable alert sinks (TODO Phase 12).
-
-The dispatcher fires AT MOST ONCE per run_id — repeated CUSUM checks on the
-same run must never spam sinks (Phase 12 test requirement).
-"""
+"""Sends alarms out: to the log, a web address or Slack. At most one per run."""
 
 from __future__ import annotations
 
+import logging
 from typing import Any, Protocol
 
 from core.engine import Alert
+
+log = logging.getLogger("cascadeguard")
 
 
 class AlertSink(Protocol):
@@ -35,7 +34,6 @@ class WebhookSink:
     def __init__(self, url: str, timeout_s: float = 5.0) -> None:
         self.url = url
         self.timeout_s = timeout_s
-        self.sent: list[Alert] = []
 
     def send(self, alert: Alert) -> None:
         import httpx
@@ -45,13 +43,9 @@ class WebhookSink:
             "run_id": alert.run_id,
             "triggered_at_step": alert.triggered_at_step,
             "s_n_value": alert.s_n_value,
-            "root_causes": [
-                {"step_id": rc.step_id, "share": rc.share, "path_length": rc.path_length}
-                for rc in alert.root_causes
-            ],
+            "root_causes": [{"step_id": rc.step_id, "share": rc.share} for rc in alert.root_causes],
         }
-        httpx.post(self.url, json=payload, timeout=self.timeout_s)
-        self.sent.append(alert)
+        httpx.post(self.url, json=payload, timeout=self.timeout_s).raise_for_status()
 
 
 class SlackSink(WebhookSink):
@@ -66,8 +60,7 @@ class SlackSink(WebhookSink):
             f"step `{alert.triggered_at_step}` (S_n={alert.s_n_value:.3f})"
             + (f"; likely origin: {causes}" if causes else "")
         )
-        httpx.post(self.url, json={"text": text}, timeout=self.timeout_s)
-        self.sent.append(alert)
+        httpx.post(self.url, json={"text": text}, timeout=self.timeout_s).raise_for_status()
 
 
 def build_sink(spec: dict[str, Any]) -> AlertSink:
@@ -95,6 +88,9 @@ class AlertDispatcher:
                 continue
             self._fired_runs.add(alert.run_id)
             for sink in self.sinks:
-                sink.send(alert)
+                try:
+                    sink.send(alert)
+                except Exception:  # one broken address must not silence the others
+                    log.exception("could not send the alarm of run %s", alert.run_id)
             count += 1
         return count

@@ -1,31 +1,36 @@
-"""Trace ingestion + analysis endpoints (TODO Phase 11)."""
+"""Send a run to CascadeGuard, step by step."""
 
 from __future__ import annotations
 
 import json
-import threading
-import uuid
 from typing import Any
-from typing import Any as _Any
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from api.service import RunService, step_from_json
 from api.streaming import StreamEventError, parse_event
-from core.engine import Alert, AnalysisResult
-from core.graph.pipeline_graph import Document, PipelineGraph, Step
-from storage.repository import AlertRecord
+from core.engine import Alert, StepScore
 
 router = APIRouter(prefix="/v1")
+
+KIND_PATTERN = "^(plan|retrieve|reason|tool_call|synthesize)$"
+
+
+class DocIn(BaseModel):
+    doc_id: str = ""
+    title: str = ""
+    content: str
 
 
 class StepIn(BaseModel):
     step_id: str
-    kind: str = Field(pattern="^(plan|retrieve|reason|tool_call|synthesize)$")
+    kind: str = Field(default="reason", pattern=KIND_PATTERN)
     output: str = ""
-    retrieved_docs: list[dict[str, str]] = []
+    retrieved_docs: list[DocIn] = []
     predecessors: list[str] = []
     tool_invocation: dict[str, Any] | None = None
+    prompt: str | None = None  # the step's LLM input; lets a suspicious step be checked again
 
 
 class RunIn(BaseModel):
@@ -33,128 +38,83 @@ class RunIn(BaseModel):
     pipeline_template_id: str = "adhoc"
 
 
-def _alert_json(a: Alert) -> dict:
+def service_of(request: Request) -> RunService:
+    service: RunService = request.app.state.service
+    return service
+
+
+def require_run(service: RunService, run_id: str) -> None:
+    if run_id not in service.sessions:
+        raise HTTPException(404, f"unknown run {run_id}")
+
+
+def score_json(s: StepScore) -> dict[str, Any]:
     return {
+        "step_id": s.step_id,
+        "depth": s.depth,
+        "H": s.H,
+        "unsupported": s.unsupported,
+        "disagreement": s.disagreement,
+        "h_cascade": s.h_cascade,
+        "inherited": s.inherited,
+        "chaf": s.chaf,
+        "se": s.se,
+        "chrs": s.chrs,
+        "s_n": s.s_n,
+        "above_limit": s.above_limit,
+        "alpha": s.alpha,
+        "alpha_method": s.alpha_method,
+        "fidelity": s.fidelity,
+        "elapsed_ms": round(s.elapsed_ms, 2),
+    }
+
+
+def alert_json(a: Alert) -> dict[str, Any]:
+    return {
+        "alert_id": a.alert_id,
+        "run_id": a.run_id,
         "triggered_at_step": a.triggered_at_step,
-        "s_n_value": round(a.s_n_value, 6),
-        "root_causes": [
-            {"step_id": rc.step_id, "share": round(rc.share, 4), "hops": rc.path_length}
-            for rc in a.root_causes
-        ],
+        "s_n_value": a.s_n_value,
+        "root_causes": [{"step_id": rc.step_id, "share": rc.share} for rc in a.root_causes],
     }
 
 
 @router.post("/runs")
 def create_run(payload: RunIn, request: Request) -> dict[str, str]:
-    run_id = payload.run_id or str(uuid.uuid4())
-    request.app.state.repository.create_run(run_id, payload.pipeline_template_id)
-    request.app.state.run_graphs[run_id] = PipelineGraph(payload.pipeline_template_id)
-    return {"run_id": run_id, "status": "running"}
+    try:
+        session = service_of(request).start_run(payload.pipeline_template_id, payload.run_id)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return {"run_id": session.run_id, "status": "running"}
 
 
 @router.post("/runs/{run_id}/steps")
-def add_step(run_id: str, step: StepIn, request: Request) -> dict[str, _Any]:
-    if run_id not in request.app.state.run_graphs:
-        raise HTTPException(404, f"unknown run {run_id}")
-    graph = request.app.state.run_graphs[run_id]
-    docs = [Document(doc_id=d["doc_id"], content=d["content"]) for d in step.retrieved_docs]
+def add_step(run_id: str, step: StepIn, request: Request) -> dict[str, Any]:
+    """Score one finished step. The answer says at once whether the run is in trouble."""
+    service = service_of(request)
+    require_run(service, run_id)
     try:
-        graph.add_step(
-            Step(
-                id=step.step_id,
-                kind=step.kind,  # type: ignore[arg-type]  # regex-validated above
-                output=step.output,
-                retrieved_docs=docs,
-                predecessors=step.predecessors,
-                tool_invocation=step.tool_invocation,
-            )
-        )
+        score = service.add_step(run_id, step_from_json(step.model_dump()))
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
-    return {"run_id": run_id, "step_id": step.step_id, "steps_recorded": len(graph.nodes)}
+    alert = service.sessions[run_id].alert
+    return {"run_id": run_id, **score_json(score), "alert": alert_json(alert) if alert else None}
 
 
-@router.post("/runs/{run_id}/analyze")
-def analyze_run(run_id: str, request: Request) -> dict[str, _Any]:
-    """Full-pipeline analysis: scores, Theorem 1 check, CUSUM, alert dispatch."""
-    graph = request.app.state.run_graphs.get(run_id)
-    if graph is None or not graph.nodes:
-        raise HTTPException(404, f"unknown or empty run {run_id}")
-    engine = request.app.state.engine
-    result = engine.analyze_run(graph, run_id=run_id)
-    request.app.state.results[run_id] = result
-    _persist(request.app.state, run_id, graph, result)
-    # Lifecycle (V2-3): mark the run completed/alerted. The CUSUM detector
-    # stays pooled on this inline path — post-analysis blocking decisions
-    # project from its accumulated S_n; the worker path GCs it on run_end.
-    request.app.state.repository.complete_run(run_id, "alerted" if result.alerted else "completed")
-
-    threading.Thread(
-        target=request.app.state.dispatcher.dispatch,
-        args=(result.alerts,),
-        daemon=True,
-    ).start()
-
+@router.post("/runs/{run_id}/finish")
+def finish_run(run_id: str, request: Request) -> dict[str, Any]:
+    """Mark the run as done and return all scores."""
+    service = service_of(request)
+    require_run(service, run_id)
+    if not service.sessions[run_id].scores:
+        raise HTTPException(400, f"run {run_id} has no steps")
+    result = service.finish_run(run_id)
     return {
         "run_id": run_id,
-        "analyze_ms": round(result.elapsed_ms, 3),
         "alerted": result.alerted,
-        "alerts": [_alert_json(a) for a in result.alerts],
-        "scores": {
-            nid: {
-                "H": result.H[nid],
-                "h_cascade": round(result.h_cascade[nid], 6),
-                "chaf": round(result.chaf[nid], 6),
-                "chrs": round(result.chrs[nid], 6),
-                "fidelity": result.monitored_fidelity[nid],
-                "se": result.semantic_entropy_values.get(nid),
-            }
-            for nid in graph.topo_order()
-        },
-    }
-
-
-def _persist(state: Any, run_id: str, graph: PipelineGraph, result: AnalysisResult) -> None:
-    repo = state.repository
-    for node_id in graph.nodes:
-        step = graph.nodes[node_id]
-        repo.save_step(
-            run_id,
-            step,
-            {
-                "h": result.H.get(node_id),
-                "h_cascade": result.h_cascade.get(node_id),
-                "chaf": result.chaf.get(node_id),
-                "chrs": result.chrs.get(node_id),
-                "se": result.semantic_entropy_values.get(node_id),
-                "fidelity": result.monitored_fidelity.get(node_id, "cheap"),
-            },
-        )
-    for (src, dst), alpha_res in result.alpha_edges.items():
-        repo.save_edge(run_id, src, dst, alpha_res.value, alpha_res.method)
-    for alert in result.alerts:
-        repo.insert_alert(
-            AlertRecord(
-                alert_id=alert.alert_id,
-                run_id=alert.run_id,
-                triggered_at_step=alert.triggered_at_step,
-                s_n_value=alert.s_n_value,
-                root_cause_step=(alert.root_causes[0].step_id if alert.root_causes else None),
-            )
-        )
-
-
-@router.post("/cheap_check/{run_id}/{step_id}")
-def cheap_check(run_id: str, step_id: str, request: Request) -> dict[str, _Any]:
-    """Sub-12ms cached lookup of a step's last-computed CHRS."""
-    result = request.app.state.results.get(run_id)
-    if result is None or step_id not in result.chrs:
-        raise HTTPException(404, "no analysis available for this run/step")
-    return {
-        "run_id": run_id,
-        "step_id": step_id,
-        "chrs": result.chrs[step_id],
-        "fidelity": result.monitored_fidelity[step_id],
+        "alerts": [alert_json(a) for a in result.alerts],
+        "analyze_ms": round(result.elapsed_ms, 2),
+        "scores": {n: score_json(s) for n, s in result.steps.items()},
     }
 
 
@@ -170,31 +130,18 @@ class IngestIn(BaseModel):
 
 
 @router.post("/ingest")
-def ingest(payload: IngestIn, request: Request) -> dict[str, _Any]:
-    """Publish trace events onto the Redis stream for async analysis.
-
-    The async path: agents POST events here instead of calling /analyze
-    inline; api/worker.py consumes the stream, runs the full pipeline on
-    run_end, and persists results. 503 when ingestion.mode != redis_stream;
-    422 on stream-contract violations (api.streaming.parse_event).
-    """
+def ingest(payload: IngestIn, request: Request) -> dict[str, Any]:
+    """Queue events on the Redis stream; api/worker.py scores them."""
     client = getattr(request.app.state, "redis", None)
     if client is None:
-        raise HTTPException(
-            503,
-            "stream ingestion is disabled: set ingestion.mode=redis_stream "
-            "(requires Redis via CASCADEGUARD_REDIS_URL)",
-        )
-    stream = request.app.state.config.get("ingestion", {}).get(
-        "stream_name", "cascadeguard:trace_events"
-    )
-    published = 0
-    for ev in payload.events:
-        data = ev.model_dump()
+        raise HTTPException(503, "stream ingestion is off: set ingestion.mode=redis_stream")
+    stream = request.app.state.config["ingestion"]["stream_name"]
+    bodies = [json.dumps(ev.model_dump()) for ev in payload.events]
+    for i, body in enumerate(bodies):  # validate all before publishing any
         try:
-            parse_event(json.dumps(data))
+            parse_event(body)
         except StreamEventError as exc:
-            raise HTTPException(422, f"event {published}: {exc}") from exc
-        client.xadd(stream, {"payload": json.dumps(data)})
-        published += 1
-    return {"published": published, "stream": stream}
+            raise HTTPException(422, f"event {i}: {exc}") from exc
+    for body in bodies:
+        client.xadd(stream, {"payload": body})
+    return {"published": len(bodies), "stream": stream}

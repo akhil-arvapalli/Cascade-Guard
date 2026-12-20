@@ -1,88 +1,66 @@
-"""Calibration + placement refresh endpoints (README §4.7/§4.8)."""
+"""Calibration status and monitor placement."""
 
 from __future__ import annotations
 
-import time
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from core.detection.cusum import CusumConfigError
-from storage.calibration_store import DEFAULT_PATH, CalibrationStore
+from api.main import calibration_store
+from api.routes.ingest import service_of
+from core.detection.detector import CusumConfigError
 
 router = APIRouter(prefix="/v1")
 
 
+@router.get("/calibration")
+def get_calibration(request: Request) -> dict[str, Any]:
+    return service_of(request).engine.calibration.to_dict()
+
+
 class CalibrateIn(BaseModel):
-    clean_chrs_values: list[float]
+    clean_run_ids: list[str]  # finished runs you know to be free of hallucinations
+    target_far: float = 0.05
 
 
-@router.post("/calibration/cusum")
-def calibrate_cusum(payload: CalibrateIn, request: Request) -> dict[str, float]:
-    engine = request.app.state.engine
+@router.post("/calibration")
+def calibrate(payload: CalibrateIn, request: Request) -> dict[str, Any]:
+    service = service_of(request)
+    missing = [r for r in payload.clean_run_ids if r not in service.sessions]
+    if missing:
+        raise HTTPException(404, f"unknown runs: {missing[:5]}")
+    results = [service.sessions[r].result() for r in payload.clean_run_ids]
     try:
-        mu0, sigma = engine.calibrate(payload.clean_chrs_values)
+        cal = service.engine.calibrate(results, payload.target_far)
     except CusumConfigError as exc:
         raise HTTPException(422, str(exc)) from exc
+    store = calibration_store(request.app.state.config)
+    if store:
+        store.save(cal)
+    return cal.to_dict()
 
-    # Persist so recalibration survives restarts. The path is config-gated
-    # (tests isolate via tmp paths); empty string disables persistence.
-    store_path = request.app.state.config.get("cusum", {}).get(
-        "calibration_store_path", DEFAULT_PATH
-    )
-    if store_path:
-        CalibrationStore(store_path).save(
-            mu0, sigma, extra={"n_samples": len(payload.clean_chrs_values)}
-        )
-        request.app.state.repository.save_calibration(mu0, sigma, updated_at=time.time())
-    return {"mu0": mu0, "sigma": sigma}
+
+@router.get("/placement/templates")
+def list_templates(request: Request) -> dict[str, list[str]]:
+    sessions = service_of(request).sessions.values()
+    return {"templates": sorted({s.graph.pipeline_template_id for s in sessions})}
 
 
 class RefreshIn(BaseModel):
     template_id: str
-    use_history: bool = False
-    use_measured_costs: bool = False
-
-
-@router.get("/placement/templates")
-def list_templates(request: Request) -> dict[str, object]:
-    templates = sorted({g.pipeline_template_id for g in request.app.state.run_graphs.values()})
-    return {"templates": templates}
 
 
 @router.post("/placement/refresh")
-def refresh_placement(payload: RefreshIn, request: Request) -> dict[str, object]:
-    # run_graphs is keyed by RUN id; resolve the template's graph by attribute
-    # (the v1 lookup by template_id only worked when the ids coincided — bug
-    # found by tests/test_placement_v2.py).
-    graph = next(
-        (
-            g
-            for g in request.app.state.run_graphs.values()
-            if g.pipeline_template_id == payload.template_id
-        ),
-        None,
-    )
-    if graph is None or not graph.nodes:
-        raise HTTPException(404, f"unknown or empty template graph {payload.template_id}")
-    history = None
-    if payload.use_history:
-        # Trace-simulated risk (Phase 8): every analyzed run of this template
-        # contributes its (graph, AnalysisResult) to the risk model.
-        history = [
-            (g, request.app.state.results[rid])
-            for rid, g in request.app.state.run_graphs.items()
-            if rid in request.app.state.results and g.pipeline_template_id == payload.template_id
-        ]
-    s_star = request.app.state.engine.refresh_placement(
-        payload.template_id,
-        graph,
-        history=history,
-        use_measured_costs=payload.use_measured_costs,
-    )
+def refresh_placement(payload: RefreshIn, request: Request) -> dict[str, Any]:
+    """Recompute which steps get semantic entropy, from this template's recent runs."""
+    service = service_of(request)
+    history = service.history(payload.template_id)
+    if not history:
+        raise HTTPException(404, f"no scored runs for template {payload.template_id}")
+    monitors = service.engine.refresh_placement(payload.template_id, history)
     return {
         "template_id": payload.template_id,
-        "S_star": sorted(s_star),
-        "history_traces": len(history) if history else 0,
-        "measured_costs": bool(payload.use_measured_costs),
+        "monitors": sorted(monitors),
+        "history_runs": len(history),
     }

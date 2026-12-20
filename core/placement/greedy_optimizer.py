@@ -1,81 +1,74 @@
-"""Monitor Placement Optimizer — budget-constrained S* (paper §II.H, Eq. 13).
+"""Monitor placement: choose S* under a cost budget (Eq. 13).
 
-NP-hard (Theorem 2) → greedy submodular approximation with the (1−1/e) ≈ 63%
-guarantee (Nemhauser/Wolsey/Fisher). Runs OFFLINE per pipeline template
-(nightly refresh); the live path only looks up the precomputed S*.
+NP-hard (Theorem 2). Plain gain/cost greedy has no constant guarantee under a cost
+budget, so we use partial enumeration (Sviridenko 2004): complete every affordable
+starting set of up to `seed_size` steps greedily and keep the best. With seed_size=3
+and a monotone submodular objective this gives F(S) >= (1 - 1/e) · F(S*).
+
+Runs offline per pipeline template; the live path only looks S* up.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
+from itertools import combinations
 
-from core.graph.pipeline_graph import PipelineGraph
+Objective = Callable[[set[str]], float]
+EPS = 1e-12
 
 
-def greedy_monitor_placement(
-    graph: PipelineGraph,
-    weights: dict[str, float],
-    budget: float,
-    marginal_risk_fn: Callable[[str, set[str]], float],
-    step_kind_costs: dict[str, float] | None = None,
-) -> set[str]:
-    """Greedy Δrisk(s)/w(s) selection under budget B — README §4.8 pseudocode.
-
-    `weights[s]` is the empirical monitoring cost of step s; when a step has no
-    explicit weight, fall back to its kind's calibrated cost (`step_kind_costs`)
-    rather than assuming uniform cost.
-    """
-
-    def cost_of(s: str) -> float:
-        if s in weights:
-            return weights[s]
-        if step_kind_costs and graph.nodes[s].kind in step_kind_costs:
-            return step_kind_costs[graph.nodes[s].kind]
-        raise KeyError(f"no monitoring cost for step {s!r}")
-
-    selected: set[str] = set()
-    remaining = budget
-    candidates = set(graph.nodes)
+def _complete_greedily(
+    seed: set[str], costs: dict[str, float], budget: float, objective: Objective
+) -> tuple[set[str], float]:
+    selected = set(seed)
+    spent = sum(costs[s] for s in selected)
+    value = objective(selected)
+    candidates = sorted(set(costs) - selected)  # sorted: deterministic tie-breaks
     while candidates:
-        best: str | None = None
-        best_ratio = -1.0
-        for s in sorted(candidates):  # sorted for determinism across runs
-            w = cost_of(s)
-            if w > remaining or w <= 0:
+        best, best_ratio = None, EPS
+        for s in candidates:
+            if spent + costs[s] > budget + EPS:
                 continue
-            ratio = marginal_risk_fn(s, selected) / w
+            ratio = (objective(selected | {s}) - value) / costs[s]
             if ratio > best_ratio:
                 best, best_ratio = s, ratio
         if best is None:
-            break  # nothing affordable remains
+            break
         selected.add(best)
-        remaining -= cost_of(best)
+        spent += costs[best]
+        value = objective(selected)
         candidates.remove(best)
-    return selected
+    return selected, value
 
 
-def brute_force_optimal_placement(
-    graph: PipelineGraph,
-    weights: dict[str, float],
-    budget: float,
-    objective_fn: Callable[[set[str]], float],
-    max_nodes: int = 12,
+def optimize_placement(
+    costs: dict[str, float], budget: float, objective: Objective, seed_size: int = 3
+) -> set[str]:
+    """Return the monitor set S* for the given per-step costs and budget."""
+    if any(c <= 0 for c in costs.values()):
+        raise ValueError("monitoring costs must be positive")
+    best, best_value = _complete_greedily(set(), costs, budget, objective)
+    for size in range(1, seed_size + 1):
+        for seed in combinations(sorted(costs), size):
+            if sum(costs[s] for s in seed) > budget + EPS:
+                continue
+            candidate, value = _complete_greedily(set(seed), costs, budget, objective)
+            if value > best_value + EPS:
+                best, best_value = candidate, value
+    return best
+
+
+def brute_force_placement(
+    costs: dict[str, float], budget: float, objective: Objective, max_nodes: int = 14
 ) -> tuple[set[str], float]:
-    """Exhaustive optimum over all budget-feasible subsets — validation oracle.
-
-    Only usable on small DAGs (≤ max_nodes). Returns (S*, best objective value).
-    Used by tests to confirm greedy stays within the theoretical bound.
-    """
-    if len(graph.nodes) > max_nodes:
-        raise ValueError(f"brute force limited to {max_nodes} nodes")
-    node_ids = list(graph.nodes)
-    best_set: set[str] = set()
-    best_value = 0.0
-    for mask in range(1 << len(node_ids)):
-        subset = {node_ids[i] for i in range(len(node_ids)) if mask >> i & 1}
-        if sum(weights.get(s, 0.0) for s in subset) > budget:
-            continue
-        value = objective_fn(subset)
-        if value > best_value:
-            best_value, best_set = value, subset
-    return best_set, best_value
+    """Exact optimum by exhaustive search — validation oracle for small graphs."""
+    if len(costs) > max_nodes:
+        raise ValueError(f"brute force limited to {max_nodes} steps")
+    best: tuple[set[str], float] = (set(), objective(set()))
+    for size in range(1, len(costs) + 1):
+        for subset in combinations(sorted(costs), size):
+            if sum(costs[s] for s in subset) <= budget + EPS:
+                value = objective(set(subset))
+                if value > best[1] + EPS:
+                    best = (set(subset), value)
+    return best

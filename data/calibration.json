@@ -1,8 +1,24 @@
 {
-  "mu0": 0.010975176036245562,
-  "sigma": 0.058769739599926464,
-  "updated_at": 1793382305.8933518,
-  "n_samples": 85,
-  "delta": 0.03,
-  "arl0_target": 500.0
+  "scoring": {
+    "tier": "nli",
+    "attention": false,
+    "model": "MoritzLaurer/deberta-v3-large-zeroshot-v2.0",
+    "second_look": [
+      0.2,
+      10
+    ],
+    "entropy": null
+  },
+  "saved_at": 1797729655.5608704,
+  "h": 0.7451809346162623,
+  "statistic": "peak",
+  "mean": [
+    0.0
+  ],
+  "std": [
+    1.0
+  ],
+  "k": 0.5,
+  "target_far": 0.05,
+  "n_runs": 161
 }

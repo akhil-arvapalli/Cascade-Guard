@@ -1,15 +1,12 @@
-"""Redis Streams trace-ingestion protocol + pure helpers (TODO Phase 11).
+"""Message format of the Redis trace stream.
 
 Stream contract: each message carries field ``payload`` = JSON object:
   {"type": "step",    "run_id": "...", "template_id": "...",
    "event": {"step_id", "kind", "output", "retrieved_docs",
-             "predecessors", "tool_invocation"}}
+             "predecessors", "tool_invocation", "prompt"}}
   {"type": "run_end", "run_id": "..."}
 
-POST /v1/ingest validates against this contract and XADDs to the stream;
-``api/worker.py`` consumes via a consumer group, buffers steps per run, and on
-``run_end`` runs the full analysis. ``parse_event`` is pure so the contract is
-unit-testable without a live Redis.
+POST /v1/ingest validates and publishes; api/worker.py consumes.
 """
 
 from __future__ import annotations
@@ -17,11 +14,11 @@ from __future__ import annotations
 import json
 from typing import Any
 
-VALID_KINDS = frozenset({"plan", "retrieve", "reason", "tool_call", "synthesize"})
+from core.graph.pipeline_graph import VALID_KINDS
 
 
 class StreamEventError(ValueError):
-    """Malformed stream event — dead-lettered by the worker, 422 by the API."""
+    """A message that does not follow the format. The worker logs and drops it."""
 
 
 def parse_event(raw: bytes | str) -> dict[str, Any]:
@@ -48,7 +45,3 @@ def parse_event(raw: bytes | str) -> dict[str, Any]:
         ):
             raise StreamEventError("event.retrieved_docs entries need doc_id and content")
     return data
-
-
-def new_run_buffer(template_id: str | None) -> dict[str, Any]:
-    return {"template_id": template_id or "adhoc", "steps": []}

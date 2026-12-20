@@ -1,0 +1,76 @@
+\section{Results}\label{sec:results}
+
+\begin{table*}[t]
+\centering
+\caption{Runs that raised an alarm, in \% with 95\% Wilson intervals. All thresholds were set on clean development runs for a false-alarm target of \TargetFar. AUROC compares bad with clean runs and needs no threshold.}
+\label{tab:detection}
+\small
+\begin{tabular}{@{}l@{\hspace{1.2em}}ccc@{\hspace{1.6em}}cc@{}}
+\toprule
+ & \multicolumn{2}{c}{Planted errors} & & \multicolumn{2}{c}{Natural errors}\\
+\cmidrule(r){2-3}\cmidrule(l){5-6}
+Method & AUROC & Caught & False alarms & AUROC & Caught\\
+\midrule
+\BaselineRows
+\midrule
+\CharmRows
+\midrule
+\OurRows
+\midrule
+\multicolumn{6}{@{}l}{\emph{CascadeGuard with one part changed}}\\
+\AblationRows
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{Catching errors.} Table~\ref{tab:detection} gives the main results. CascadeGuard raises an alarm in \OursDet{} of runs with a planted error, and \AlertAtPlanted{} of its \AlertsPlanted{} alarms come at the faulty step itself, before the agent builds on it. Judging only the final answer catches \FinalDocsDet. Checking every step against its documents has a high AUROC (\StepNliAuroc) but catches \StepNliDet{} at the required threshold, because its unfair objections to clean steps push the threshold up. The second look removes most of these objections: without it, our own detection falls to \NoLookDet.
+
+Asking the generator again at \emph{every} step catches slightly more planted errors (\StepAgainDet) with fewer false alarms. It is also the more expensive option: CascadeGuard asks again at \LookClean{} of the steps of clean runs and \LookNatural{} in runs that go wrong. Planted errors favor any method that asks again, since they were placed in steps the generator had answered correctly. On the agent's own errors, CascadeGuard catches \OursNaturalDet{} against \StepAgainNaturalDet, but the two separate these runs about equally well (AUROC \OursNatural{} and \StepAgainNatural), so this lead partly reflects its higher false-alarm rate.
+
+\textbf{Comparison with CHARM.} At the same false-alarm target CHARM catches \CharmLitDet{} of planted errors as described and \CharmDet{} in its best reading, \CharmGap{} fewer than CascadeGuard. Of the agent's own errors the best reading catches \CharmNaturalDet. Its published threshold of 0.55 does not carry over to our agent: the best reading then catches \CharmFixedDet, but stops \CharmFixedFar{} of clean runs, and the version as described stops \CharmLitFixedFar. Planted answers were not written by the generator and have a very low token probability. This helps CHARM to raise an alarm (without its confidence signal it catches \CharmNoConfDet), but it also makes the signal peak one step late, so we leave confidence out when CHARM names a step. Our numbers do not contradict those in its paper, which were obtained with GPT-4o, other ways of planting errors, and thresholds tuned on the same data.
+
+\textbf{False alarms.} The measured rate on the test set is \OursFar, consistent with the target of \TargetFar{} given its interval. Averaged over 500 random halvings of all clean runs it is \FarAverage, and it follows the target over the whole range (Fig.~\ref{fig:far}), as Proposition~\ref{prop:far} predicts.
+
+\begin{figure}[t]
+\centering\includegraphics[width=0.95\columnwidth]{false_alarms}
+\caption{Measured against allowed false alarms per run, averaged over 500 random splits of the clean runs into calibration and evaluation halves.}
+\label{fig:far}
+\end{figure}
+
+\begin{figure}[t]
+\centering\includegraphics[width=0.95\columnwidth]{final_step}
+\caption{Judging a run by its last step only, planted errors.}
+\label{fig:final}
+\end{figure}
+
+\textbf{Inherited risk.} If every step is watched, the faulty step is seen directly, and removing inheritance changes nothing (\NoPropDet). If only the last step can be judged, as in a service that returns one answer, its own risk is nearly uninformative: AUROC \FinalOwnAuroc, \FinalOwnDet{} caught. With inherited risk the same step reaches \FinalCascAuroc{} and \FinalCascDet{} (Fig.~\ref{fig:final}). This is Proposition~\ref{prop:blind} in practice: the last step is faithful to notes that are already wrong.
+
+\begin{table}[t]
+\centering
+\caption{First wrong step named correctly, in \% with 95\% intervals.}
+\label{tab:where}
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & Planted & Natural\\
+\midrule
+\LocalizationRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Naming the origin.} For planted errors the right step is named in \LocPlantedOurs{} of runs (Table~\ref{tab:where}). For the agent's own errors the figure is only \LocNaturalOurs, not clearly above chance, and a simpler rule, the highest risk against documents, reaches \LocNaturalOwnDocs. CHARM's highest signal points to the right step in \CharmLoc{} of planted and \CharmLocNatural{} of natural errors. Two observations explain the gap. In \NatSupported{} of natural errors the wrong statement is supported by something the step read, typically a passage about a similar entity, so no check against the context can object. Of the others, the generator gives the same wrong answer again in \NatRepeats{} of cases, and the second look clears it. The second look therefore trades accuracy on repeated mistakes for far fewer false alarms.
+
+\textbf{Other variants.} Replacing the second look by semantic entropy on a fixed, budget-optimal set of steps catches \EntropyDet{} of planted errors: entropy says how unsure the generator is, not whether \emph{this} statement is wrong. CUSUM matches the simpler peak statistic on these short runs but needs half of the clean runs to learn what is normal. Reliance measured from attention ranks edges similarly to entailment (Spearman $\rho=\AlphaRho$ over \AlphaEdges{} edges) and leads to nearly the same alarms, so access to the generator's internals is not needed. The bound of Theorem~\ref{thm:depth} held at all \ThmSteps{} steps.
+
+\textbf{Overlap between questions.} MuSiQue composes questions from a shared pool of sub-questions, and most test questions share one with a development question. On the test questions that share none, results are the same: \SepDet{} of \SepN{} planted errors caught, \SepFar{} false alarms, and the right step named in \SepLoc.
+
+\textbf{Cost.} The entailment check takes \LatMedian\,ms per step at the median and \LatTail\,ms at the 95th percentile on a laptop RTX~2050. A second look adds one batch of ten short answers, \LookSeconds\,s at the median on the same GPU.
+
+\input{outside}
+
+\section{Limitations}\label{sec:limits}
+The experiments use one small generator, one dataset family and runs of at most five fact-stating steps. The outside test shows that results do not carry over to tool calls, code or mathematics. Planted errors are easier than natural ones, and our results on natural errors are modest. Natural labels come from string matching against a reference and count some correct paraphrases as errors. A document that is itself wrong cannot be detected, since the step is then faithful to its source. The false-alarm guarantee requires new runs to resemble the calibration runs and must be renewed when the model, the prompts or the documents change. We compare with the kinds of checks used in prior work, implemented on the same models, and with CHARM, which we adapted to our agent ourselves. We have not run VeriTrail~\cite{metropolitansky2026veritrail}.
+
+\section{Conclusion}
+Agents that work in steps can be wrong in a way no single step reveals. CascadeGuard separates the risk a step creates from the risk it inherits, checks suspicious steps a second time, and raises an alarm with a guaranteed rate of false alarms. It caught \OursDet{} of planted errors and named the faulty step in \LocPlantedOurs, while asking the generator again at about a fifth of the steps of clean runs. Errors that the generator repeats with confidence, that a misleading passage supports, or that sit in tool calls and calculations remain open.

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cascadeguard"
-version = "0.1.0"
-description = "Real-time, pipeline-aware hallucination detection for multi-step agentic RAG systems"
+version = "1.0.0"
+description = "Finds the step where a multi-step AI agent went wrong, while it is still running"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -18,25 +18,36 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Real embedding backend (production path); hashing embedder is the dependency-free default.
-embeddings = ["sentence-transformers>=2.7"]
-# Track B NLI surrogate + semantic-entropy clustering model.
-nli = ["transformers>=4.40", "torch>=2.2"]
-langchain = ["langchain-core>=0.2"]
-llamaindex = ["llama-index-core>=0.10"]
-postgres = ["psycopg[binary]>=3.1", "pgvector>=0.3"]
+# Everything needed to score with real models and run the agent and the experiments.
+# Install PyTorch first, with the build that matches your GPU (see HOW_TO_RUN.md).
+models = [
+    "torch>=2.4",
+    "transformers>=4.56,<5",
+    "sentence-transformers>=3.0",
+    "accelerate>=1.0",
+    "bitsandbytes>=0.45",
+    "sentencepiece",
+    "protobuf",
+    "datasets>=3.0",
+    "scipy",
+    "matplotlib",
+]
+langchain = ["langchain-core>=0.3"]
+postgres = ["psycopg[binary]>=3.1"]
 redis = ["redis>=5.0"]
 dev = [
     "pytest>=8.0",
-    "pytest-asyncio>=0.23",
     "ruff>=0.4",
     "black>=24.3",
     "mypy>=1.10",
     "types-PyYAML",
+    "langchain-core>=0.3",
+    "psycopg[binary]>=3.1",
+    "pgserver>=0.1.4; python_version < '3.13'",
 ]
 
 [tool.setuptools]
-packages = { find = { include = ["core*", "sdk*", "api*", "storage*", "eval*"] } }
+packages = { find = { include = ["core*", "agent*", "sdk*", "api*", "storage*", "eval*", "scripts*", "jobs*"] } }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -53,12 +64,8 @@ line-length = 100
 target-version = ["py310", "py312"]
 
 [tool.mypy]
-# Pin removed: numpy stubs require >=3.12 parsing; source stays 3.10-compatible.
 disallow_untyped_defs = true
 warn_unused_ignores = true
 ignore_missing_imports = true
-files = ["core", "storage", "api", "sdk"]
+files = ["core", "agent", "storage", "api", "sdk"]
 
-[[tool.mypy.overrides]]
-module = ["sdk.integrations.*"]
-disallow_untyped_defs = false

@@ -1,50 +1,67 @@
-"""JSON-file persistence for CUSUM calibration (μ0, σ).
+"""Saves the alarm line to a small JSON file and reloads it at start-up.
 
-The in-memory repository dies with the process, so the default deployment
-persists calibration to a small JSON file (config: cusum.calibration_store_path,
-default ``data/calibration.json``) that ``api.main.build_engine`` reloads at
-boot. V2-3 will move this into the Postgres repository alongside the trace
-store; the read/write surface here is deliberately tiny so that swap is local.
+The file also records which scoring setup produced it. Risk values from different models
+are not comparable, so a calibration made with another setup is ignored, with a warning.
 """
 
 from __future__ import annotations
 
 import json
+import logging
 import time
 from pathlib import Path
+from typing import Any
 
-DEFAULT_PATH = "data/calibration.json"
+from core.detection.detector import Calibration
+
+log = logging.getLogger("cascadeguard")
+
+
+def scoring_fingerprint(config: dict[str, Any]) -> dict[str, Any]:
+    """The settings that change what a CHRS value means."""
+    scoring = config.get("scoring", {})
+    nli = scoring.get("tier") == "nli"
+    emb = config.get("embeddings", {})
+    return {
+        "tier": scoring.get("tier"),
+        "attention": bool(scoring.get("use_attention_alpha", False)),
+        "model": (
+            config.get("models", {}).get("nli") if nli else emb.get("model", emb.get("backend"))
+        ),
+        "second_look": (
+            [scoring.get("second_look_gate"), scoring.get("second_look_samples")]
+            if config.get("models", {}).get("load_llm", False)
+            else None
+        ),
+        "entropy": (
+            config.get("risk_combiner", {}).get("lambda")
+            if config.get("semantic_entropy", {}).get("enabled", False)
+            else None
+        ),
+    }
 
 
 class CalibrationStore:
-    """Load/save μ0/σ as JSON; missing or corrupt files read as 'not calibrated'."""
-
-    def __init__(self, path: str | Path = DEFAULT_PATH) -> None:
+    def __init__(self, path: str | Path, fingerprint: dict[str, Any]) -> None:
         self.path = Path(path)
+        self.fingerprint = fingerprint
 
-    def save(self, mu0: float, sigma: float, extra: dict[str, object] | None = None) -> None:
+    def save(self, cal: Calibration) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        payload: dict[str, object] = {"mu0": mu0, "sigma": sigma, "updated_at": time.time()}
-        if extra:
-            payload.update(extra)
+        payload = {"scoring": self.fingerprint, "saved_at": time.time(), **cal.to_dict()}
         self.path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
-    def load(self) -> dict[str, float] | None:
-        """Returns {'mu0', 'sigma'} or None when absent/corrupt/invalid.
-
-        Corrupt data is treated as un-calibrated (engine falls back to config
-        placeholders) rather than crashing the boot path — a calibration file
-        is reproducible via scripts/calibrate.py, not irreplaceable state.
-        """
+    def load(self) -> Calibration | None:
+        """None when the file is missing, unreadable, or made with another setup."""
         if not self.path.is_file():
             return None
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+            cal = Calibration.from_dict(data)
+        except (OSError, TypeError, ValueError) as exc:
+            log.warning("ignoring unreadable calibration %s: %s", self.path, exc)
             return None
-        mu0, sigma = data.get("mu0"), data.get("sigma")
-        if not isinstance(mu0, (int, float)) or not isinstance(sigma, (int, float)):
+        if data.get("scoring") != self.fingerprint:
+            log.warning("ignoring calibration %s: made with a different scoring setup", self.path)
             return None
-        if sigma <= 0:
-            return None
-        return {"mu0": float(mu0), "sigma": float(sigma)}
+        return cal

@@ -1,0 +1,41 @@
+% Written by eval/paper_numbers.py from eval/results/. Do not edit.
+\newcommand{\BaselineRows}{%
+Final answer against all documents & 0.695 & 22.6 [18, 28] & 5.9 [3, 12] & 0.622 & 6.7 [3, 13] \\
+Final answer, asked again & 0.622 & 11.1 [8, 16] & 5.9 [3, 12] & 0.730 & 20.0 [14, 28] \\
+Every step, similarity to documents & 0.758 & 28.9 [24, 35] & 5.1 [2, 11] & 0.643 & 14.2 [9, 22] \\
+Every step, entailment by documents & 0.910 & 36.6 [31, 43] & 3.4 [1, 8] & 0.730 & 6.7 [3, 13] \\
+Every step, asked again & 0.992 & 95.3 [92, 97] & 2.5 [1, 7] & 0.774 & 20.0 [14, 28] \\
+}
+\newcommand{\CharmRows}{%
+CHARM~\cite{mishra2026charm}, as described & 0.809 & 35.7 [30, 42] & 5.9 [3, 12] & 0.653 & 15.8 [10, 23] \\
+CHARM~\cite{mishra2026charm}, best reading & 0.912 & 61.3 [55, 67] & 5.9 [3, 12] & 0.673 & 13.3 [8, 21] \\
+}
+\newcommand{\OurRows}{%
+CascadeGuard & 0.984 & 92.8 [89, 95] & 6.8 [3, 13] & 0.783 & 33.3 [26, 42] \\
+}
+\newcommand{\AblationRows}{%
+Without second look & 0.903 & 46.8 [41, 53] & 4.2 [2, 10] & 0.756 & 17.5 [12, 25] \\
+Without inherited risk & 0.984 & 92.8 [89, 95] & 6.8 [3, 13] & 0.781 & 31.7 [24, 40] \\
+Reliance from attention & 0.984 & 92.8 [89, 95] & 6.8 [3, 13] & 0.780 & 31.7 [24, 40] \\
+Noisy-OR instead of sum & 0.984 & 92.8 [89, 95] & 6.8 [3, 13] & 0.783 & 31.7 [24, 40] \\
+CUSUM alarm & 0.965 & 92.8 [89, 95] & 5.9 [3, 12] & 0.762 & 37.5 [29, 46] \\
+Entropy on $S^*$ instead of second look & 0.861 & 42.1 [36, 49] & 3.4 [1, 8] & 0.793 & 28.3 [21, 37] \\
+}
+\newcommand{\FinalStepRows}{%
+Own risk & 0.620 & 23.0 [18, 29] & 10.2 [6, 17] & 0.715 & 30.8 [23, 40] \\
+Cascade score & 0.878 & 62.1 [56, 68] & 8.5 [5, 15] & 0.754 & 30.8 [23, 40] \\
+}
+\newcommand{\LocalizationRows}{%
+CascadeGuard & 97.9 [95, 99] & 30.0 [23, 39] \\
+CascadeGuard without second look & 87.2 [82, 91] & 40.8 [32, 50] \\
+Largest share of the run's risk & 91.1 [87, 94] & 27.5 [20, 36] \\
+Highest own risk, documents only & 87.7 [83, 91] & 45.0 [36, 54] \\
+Blame the final step & 0.0 [0, 2] & 1.7 [0, 6] \\
+Random step & 28.1 [23, 34] & 23.3 [17, 32] \\
+CHARM~\cite{mishra2026charm}, highest signal & 62.5 [56, 68] & 35.0 [27, 44] \\
+}
+\newcommand{\HopRows}{%
+2 & 109 & 94.5 [89, 97] & 3.6 [1, 12] \\
+3 & 96 & 88.5 [81, 93] & 10.4 [5, 22] \\
+4 & 30 & 100.0 [89, 100] & 6.7 [1, 30] \\
+}
