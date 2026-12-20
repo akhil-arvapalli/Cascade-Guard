@@ -8,8 +8,7 @@
 - [ ] Read the venue's rules on AI assistance and disclose it where they ask for it; every author
   goes through the text and puts it in their own words where it does not sound like them
 - [x] College report and slides rebuilt with the measured results (kept outside this repository)
-- [x] Push the code (branch `v1-real-models`)
-- [ ] Merge that branch into `main`: the college report and the slides link to this repository
+- [x] Push the code: the new version is on `main`, the earlier one on branch `1.0`
 
 ## Good next experiments
 - [x] Compare with CHARM, the closest related method (`eval/charm.py`, section in `EVAL_REPORT.md`)
