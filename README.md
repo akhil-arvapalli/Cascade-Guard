@@ -74,7 +74,8 @@ to connect your own agent, is in **[HOW_TO_RUN.md](HOW_TO_RUN.md)**.
 | [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md) | the whole project explained, every file and function |
 | [docs/VIVA_QUESTIONS.md](docs/VIVA_QUESTIONS.md) | questions a jury may ask |
 | [docs/THEORY.md](docs/THEORY.md) | definitions and proofs |
-| [docs/uml/](docs/uml/) | architecture, use case, class, sequence, activity and deployment diagrams (redraw: `python docs/uml/draw.py`) |
+| [docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md) | high-level and low-level design: parts, data flow, database, web API, settings, errors |
+| [docs/uml/](docs/uml/) | architecture, UML, data flow and ER diagrams (redraw: `python docs/uml/draw.py`) |
 | [EVAL_REPORT.md](EVAL_REPORT.md) | all results and their limits |
 | [GLOSSARY.md](GLOSSARY.md) | every symbol and term |
 | [RUNBOOK.md](RUNBOOK.md) | looking after a running server |

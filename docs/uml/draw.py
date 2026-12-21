@@ -1,4 +1,4 @@
-"""Draw the six design diagrams of the project report.
+"""Draw the design diagrams of the project report: UML, data flow and database.
 
     python docs/uml/draw.py
 
@@ -320,6 +320,145 @@ def deployment() -> None:
     c.save("deployment")
 
 
+def process(c: Canvas, x: float, y: float, s: str, r: float = 8.5) -> None:
+    """A data flow process: a numbered circle."""
+    c.ax.add_patch(Ellipse((x, y), 2 * r, 2 * r, fc=FILL, ec=EDGE, lw=1.4, zorder=2))
+    c.text(x, y, s, 10, zorder=3)
+
+
+def store(c: Canvas, x: float, y: float, w: float, name: str) -> None:
+    """A data store: open on the right, with its number in a small box."""
+    h = 4.6
+    c.ax.add_patch(Rectangle((x, y - h / 2), w, h, fc=FILL, ec="none", zorder=1))
+    for yy in (y - h / 2, y + h / 2):
+        c.ax.plot([x, x + w], [yy, yy], color=EDGE, lw=1.4, zorder=2)
+    c.ax.plot([x, x], [y - h / 2, y + h / 2], color=EDGE, lw=1.4, zorder=2)
+    c.ax.plot([x + 4.5, x + 4.5], [y - h / 2, y + h / 2], color=EDGE, lw=1.4, zorder=2)
+    num, label = name.split(" ", 1)
+    c.text(x + 2.25, y, num, 10, zorder=3)
+    c.text(x + 4.5 + (w - 4.5) / 2, y, label, 10, zorder=3)
+
+
+def dfd_context() -> None:
+    c = Canvas(48)
+    process(c, 50, 24, "0\nCascadeGuard", 11)
+    c.box(2, 17, 20, 14, "AI agent")
+    c.box(78, 28, 20, 14, "Operator\n(browser)")
+    c.box(78, 2, 20, 12, "Slack or webhook")
+    c.arrow((22, 27), (39.4, 27), "finished steps")
+    c.arrow((39.4, 21), (22, 21), "score, go or stop", up=-1.6)
+    c.arrow((78, 38), (58.5, 31), "good runs, false-alarm target", up=2.2)
+    c.arrow((60.5, 27), (78, 32), "live view, alarms, results", up=-2.6)
+    c.arrow((59, 17.5), (78, 9), "alarm with the faulty step", up=-2.4)
+    c.save("dfd_context")
+
+
+def dfd_level1() -> None:
+    c = Canvas(80)
+    c.box(2, 33, 16, 14, "AI agent")
+    c.box(40, 2, 16, 12, "Operator\n(browser)")
+    c.box(90, 47, 9, 10, "Slack or\nwebhook", 9.5)
+    process(c, 30, 66, "1.0\nReceive\nthe step", 8)
+    process(c, 55, 66, "2.0\nScore own risk\n(entailment,\nsecond look)", 8)
+    process(c, 80, 66, "3.0\nAdd inherited\nrisk", 8)
+    process(c, 80, 40, "4.0\nCheck alarm\nline, name\nthe origin", 8)
+    process(c, 22, 8, "5.0\nShow runs", 6.5)
+    process(c, 80, 7, "6.0\nSet alarm\nline", 6.5)
+    store(c, 30, 22, 24, "D1 Run store")
+    store(c, 71, 22, 18, "D2 Alarm line")
+    c.arrow((18, 45), (26, 59.1), "finished step", up=0)
+    c.arrow((38, 66), (47, 66), "step and\nits inputs", up=4.2)
+    c.arrow((63, 66), (72, 66), "H and α", up=1.6)
+    c.arrow((80, 58), (80, 48))
+    c.text(73.5, 53, "cascade\nscore", 9.5, color=NOTE)
+    c.arrow((72, 40), (18, 40), "score, go or stop")
+    c.arrow((73.2, 35.9), (54, 24.3), "scores, alarm", up=1.8)
+    c.arrow((80, 24.3), (80, 32))
+    c.text(85.5, 28, "alarm line", 9.5, color=NOTE)
+    c.arrow((85.4, 45.9), (90, 50))
+    c.text(91.5, 44, "alarm", 9.5, color=NOTE)
+    c.arrow((36, 19.7), (26.8, 12.4), "runs, scores", up=0)
+    c.arrow((28.5, 8), (40, 8), "live view", up=1.6)
+    c.arrow((56, 7), (73.5, 7), "good runs", up=-2.2)
+    c.arrow((52, 19.7), (74.2, 10.1), "their scores", up=1.6)
+    c.arrow((80, 13.5), (80, 19.7))
+    c.save("dfd_level1")
+
+
+def er() -> None:
+    c = Canvas(66)
+
+    def entity(x: float, top: float, w: float, name: str, rows: list[str]) -> tuple[float, float]:
+        h1, h2 = 4.6, 1.6 + 2.6 * len(rows)
+        c.box(x, top - h1, w, h1, "")
+        c.text(x + w / 2, top - h1 / 2, name, 11.5, weight="bold", zorder=3)
+        c.ax.add_patch(Rectangle((x, top - h1 - h2), w, h2, fc="white", ec=EDGE, lw=1.2, zorder=2))
+        for i, row in enumerate(rows):
+            c.text(x + 0.9, top - h1 - 2.1 - 2.6 * i, row, 9.3, ha="left", zorder=3)
+        return top - h1, top - h1 - h2
+
+    def link(a: Point, b: Point, ma: str, mb: str, s: str, up: float = 1.4) -> None:
+        c.ax.plot(*zip(a, b, strict=True), color=EDGE, lw=1.3, zorder=1)
+        for p, q, m in ((a, b, ma), (b, a, mb)):
+            dx, dy = q[0] - p[0], q[1] - p[1]
+            n = (dx * dx + dy * dy) ** 0.5
+            x = p[0] + 2.6 * dx / n + (1.3 if dy else 0)
+            y = p[1] + 2.6 * dy / n + (0 if dy else 1.3)
+            c.text(x, y, m, 10.5, weight="bold", color=EDGE)
+        c.text((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + up, s, 9.5, color=NOTE, clear=True)
+
+    entity(2, 63, 27, "pipeline_runs", [
+        "PK  run_id: UUID",
+        "pipeline_template_id: text",
+        "started_at, completed_at",
+        "status: running | completed",
+        "            | alerted",
+    ])  # fmt: skip
+    entity(37, 63, 27, "steps", [
+        "PK, FK  run_id: UUID",
+        "PK  step_id: text",
+        "kind, output: text",
+        "retrieved_doc_ids: text[]",
+        "tool_call: JSON",
+        "h_score, h_cascade: float",
+        "chaf, chrs: float",
+        "semantic_entropy: float",
+        "monitored_fidelity: text",
+        "created_at: time",
+    ])  # fmt: skip
+    entity(72, 63, 26, "step_edges", [
+        "PK, FK  run_id: UUID",
+        "PK, FK  from_step: text",
+        "PK, FK  to_step: text",
+        "alpha: float",
+        "alpha_method: nli | cosine",
+        "            | attention",
+    ])  # fmt: skip
+    entity(2, 28, 27, "alerts", [
+        "PK  alert_id: UUID",
+        "FK  run_id: UUID",
+        "triggered_at_step: text",
+        "s_n_value: float",
+        "root_cause_step: text",
+        "created_at: time",
+    ])  # fmt: skip
+    link((29, 52), (37, 52), "1", "N", "has", up=2.6)
+    link((15.5, 41.8), (15.5, 28), "1", "N", "raises", up=0)
+    link((64, 50), (72, 50), "1", "N", "from", up=2.6)
+    link((64, 42), (72, 42), "1", "N", "to", up=2.6)
+    c.text(
+        68, 14,
+        "PK: primary key    FK: foreign key\n"
+        "1 to N: one row on the left belongs to many on the right\n"
+        "Deleting a run deletes its steps, edges and alarms (ON DELETE CASCADE).",
+        9.8, color=NOTE,
+    )  # fmt: skip
+    c.save("er")
+
+
 if __name__ == "__main__":
-    for draw in (architecture, use_case, class_diagram, sequence, activity, deployment):
+    for draw in (
+        architecture, use_case, class_diagram, sequence, activity, deployment,
+        dfd_context, dfd_level1, er,
+    ):  # fmt: skip
         draw()
